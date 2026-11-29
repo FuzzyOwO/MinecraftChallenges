@@ -81,6 +81,7 @@ public class GameLifecycleManager implements Listener {
         if (player.getPlayer() == null) return;
 
         LobbyManager.createLobbyIfNeeded();
+        player.getPlayer().getActivePotionEffects().forEach(effect -> player.getPlayer().removePotionEffect(effect.getType()));
         player.getPlayer().setFoodLevel(20);
         player.getPlayer().setHealth(20);
         player.getPlayer().setSaturation(20);
@@ -176,6 +177,10 @@ public class GameLifecycleManager implements Listener {
             for (KatzePlayer player : KatzePlayer.getOnlinePlayers()) {
                 Player bukkitPlayer = player.getPlayer();
                 if (shouldReturnToLobby(bukkitPlayer)) GameEntryService.get().enterLimbo(bukkitPlayer, LeaveReason.RESET);
+                if (shouldReturnToLobby(bukkitPlayer)) {
+                    onFailure.run();
+                    return;
+                }
             }
             GameEntryService.get().reset();
         }

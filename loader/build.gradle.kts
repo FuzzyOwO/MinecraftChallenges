@@ -34,6 +34,7 @@ dependencies {
     implementation(project(":itemrain"))
     implementation(project(":bingo"))
     implementation(project(":mobarmy"))
+    implementation(project(":luckyjump"))
     compileOnly("io.papermc.paper:paper-api:$paperVersion")
     testImplementation("io.papermc.paper:paper-api:$paperVersion")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
@@ -49,6 +50,8 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.shadowJar {
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    filesNotMatching("META-INF/services/**") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
     mergeServiceFiles()
     archiveBaseName.set("KatzeGames")
     archiveClassifier.set("")

@@ -4,6 +4,7 @@ main: gg.itzkatze.katze.KatzeGames
 api-version: '26.3'
 
 commands:
+    luckyjumploot:
     rejoin:
     limbo:
     tracker:

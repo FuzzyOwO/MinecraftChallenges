@@ -224,7 +224,7 @@ public final class Texts {
         }
     }
 
-    private static boolean holdsOwnKey(@Nullable Component component) {
+    static boolean holdsOwnKey(@Nullable Component component) {
         if (component == null) {
             return false;
         }

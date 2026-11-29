@@ -36,6 +36,27 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GameEntryServiceTest {
+
+    @Test void resetAuthorizesLobbyTravelForNonPlayingSpectators() {
+        UUID id = UUID.randomUUID();
+        UUID round = UUID.randomUUID();
+        List<String> events = new java.util.ArrayList<>();
+        GameEntryPolicy policy = new GameEntryPolicy() {
+            public int priority() { return 1; }
+            public Admission prepare(UUID playerId, EntryReason reason) { return new Admission(false, null, null); }
+            public void admitted(UUID playerId, EntryReason reason) {}
+            public void left(UUID playerId, LeaveReason reason) { events.add("left"); }
+            public List<Location> spectatorTargets() { return List.of(); }
+            @Override public void beforeLobby(UUID playerId, LeaveReason reason) { events.add("before"); }
+            @Override public void afterLobby(UUID playerId) { events.add("after"); }
+        };
+        GameEntryService service = new GameEntryService(policy, ignored -> events.add("teleport"));
+        service.restore(new GameEntryService.Snapshot(1, round, Set.of(id), Map.of(id, new SavedGamePlayerState())));
+        SpectatorManager.restore(id, SpectatorReason.ELIMINATED);
+        try { service.enterLimbo(roundStartPlayer(id), LeaveReason.RESET); }
+        finally { SpectatorManager.remove(id); }
+        assertEquals(List.of("before", "teleport", "after"), events);
+    }
     @Test void staleRoundCannotCompleteTeleport() {
         UUID participant = UUID.randomUUID();
         UUID oldRound = UUID.randomUUID();

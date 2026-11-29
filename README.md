@@ -8,6 +8,7 @@ Play Minecraft challenges solo or with friends, then return to the lobby for the
 |--------------------------------------|-----------------------------------------------------------------|
 | [ForceBattle](forcebattle/README.md) | Complete objectives and score the most points.                  |
 | [Bingo](bingo/README.md)             | Claim five objectives in a row before your opponent.            |
+| [LuckyJump](luckyjump/README.md)   | Race for lucky blocks and fight to be the last team standing. |
 | [MobArmy](mobarmy/README.md)         | Collect an army and beat your opponents' waves fastest.         |
 | [DeathSwap](deathswap/README.md)     | Build traps and survive until you are the last player standing. |
 | [AllItems](allitems/README.md)       | Work through a collection checklist.                            |

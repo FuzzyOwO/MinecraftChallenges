@@ -15,10 +15,12 @@ import gg.itzkatze.katze.player.KatzePlayer;
 import gg.itzkatze.katze.replay.ReplayService;
 import gg.itzkatze.katze.replay.ReplaySession;
 import gg.itzkatze.katze.text.Texts;
+import gg.itzkatze.katze.spectator.SpectatorManager;
 import gg.itzkatze.katze.util.KatzeColor;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
@@ -40,7 +42,7 @@ public class ScoreboardManager {
     enum EntrySidebar { GAME, LOBBY, UNCHANGED }
 
     static EntrySidebar entrySidebar(GameEntryService entries, UUID id, World world) {
-        if (entries.isPlaying(id) || entries.isViewing(id)) return EntrySidebar.GAME;
+        if (entries.isPlaying(id) || entries.isViewing(id) || (SpectatorManager.isSpectator(id) && !GameWorldManager.isLimbo(world))) return EntrySidebar.GAME;
         return GameWorldManager.isLimbo(world) ? EntrySidebar.LOBBY : EntrySidebar.UNCHANGED;
     }
     public static void startUpdater() {
@@ -153,16 +155,24 @@ public class ScoreboardManager {
 
         Map<Integer, Component> last = LAST_LINES.computeIfAbsent(player, p -> new HashMap<>());
         Map<Integer, Component> newLines = new HashMap<>();
+        Map<Integer, Component> values = new HashMap<>();
 
         // Get lines from the challenge's scoreboard content
 
         // Add lines from top to bottom (scoreboard shows from bottom to top)
         int lineNumber = 15;
-        for (int i = 0; i < lines.length && lineNumber > 0; i++) {
+        int pageSize = 13;
+        int pages = Math.max(1, (lines.length + pageSize - 1) / pageSize);
+        int start = Math.floorMod(System.currentTimeMillis() / 5000, pages) * pageSize;
+        for (int i = start; i < Math.min(lines.length, start + pageSize) && lineNumber > 2; i++) {
             if (lines[i] != null && !lines[i].equals(Component.empty())) {
+                Integer value = content.getLineValue(player, i);
+                if (value != null) values.put(lineNumber, Component.text(value).color(content.getLineValueColor(player, i)));
                 newLines.put(lineNumber--, Texts.render(lines[i], player.getPlayer()));
             }
         }
+        newLines.put(lineNumber--, Component.text("―――――――", NamedTextColor.DARK_GRAY));
+        newLines.put(lineNumber, Component.text("▸ ", NamedTextColor.WHITE).append(Component.text("KatzeGames", NamedTextColor.GOLD, TextDecoration.BOLD)));
 
         // Remove old lines that are no longer present
         for (Map.Entry<Integer, Component> entry : last.entrySet()) {
@@ -173,12 +183,10 @@ public class ScoreboardManager {
 
         // Add new lines
         for (Map.Entry<Integer, Component> entry : newLines.entrySet()) {
-            if (!Objects.equals(entry.getValue(), last.get(entry.getKey()))) {
-                Score score = obj.getScore(lineKey(entry.getKey()));
-                score.customName(styleLine(entry.getValue()));
-                score.numberFormat(NumberFormat.blank());
-                score.setScore(entry.getKey());
-            }
+            Score score = obj.getScore(lineKey(entry.getKey()));
+            score.customName(styleLine(entry.getValue()));
+            score.numberFormat(values.containsKey(entry.getKey()) ? NumberFormat.fixed(values.get(entry.getKey())) : NumberFormat.blank());
+            score.setScore(entry.getKey());
         }
 
         LAST_LINES.put(player, newLines);
@@ -212,3 +220,7 @@ public class ScoreboardManager {
         return "line_" + lineNumber;
     }
 }
+
+
+
+

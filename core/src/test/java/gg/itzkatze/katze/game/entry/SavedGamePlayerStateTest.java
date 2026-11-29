@@ -181,4 +181,24 @@ class SavedGamePlayerStateTest {
         assertEquals(70d, destination.getY());
         assertEquals(30f, destination.getYaw());
     }
+    @Test void deadSnapshotRetainsRecoverableInventoryAndExplicitMarker() {
+        SavedGamePlayerState state = new SavedGamePlayerState();
+        state.inventory = new ArrayList<>(Collections.nCopies(41, null));
+        state.cursor = new ArrayList<>(Collections.singletonList(null));
+        state.effects = List.of();
+        state.world = "minecraft:overworld";
+        state.gameMode = "SURVIVAL";
+        state.health = 0;
+        state.wasDead = true;
+        state.inventory.set(0, "AQID");
+        SavedGamePlayerState restored = new Gson().fromJson(new Gson().toJson(state), SavedGamePlayerState.class);
+        assertTrue(restored.wasDead());
+        assertDoesNotThrow(restored::validate);
+        assertEquals(12d, restored.healthForRestore(12d));
+        assertEquals("AQID", restored.inventory.get(0));
+        restored.inventory.set(0, null);
+        assertTrue(restored.takeGameplayItems().isEmpty());
+        restored.wasDead = false;
+        assertThrows(IllegalStateException.class, restored::validate);
+    }
 }

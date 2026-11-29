@@ -1,0 +1,21 @@
+{
+  "id" : "development_end",
+  "category" : "END",
+  "schematic" : "example.schem",
+  "entry" : {
+    "x" : 1,
+    "y" : 1,
+    "z" : 0
+  },
+  "exit" : {
+    "x" : 1,
+    "y" : 1,
+    "z" : 6
+  },
+  "spawn" : {
+    "x" : 1,
+    "y" : 1,
+    "z" : 0
+  },
+  "fallThreshold" : -5
+}

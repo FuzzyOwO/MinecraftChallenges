@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public interface Challenge extends ChallengeSettings {
     default boolean isRoundFinished() { return false; }
@@ -36,9 +37,13 @@ public interface Challenge extends ChallengeSettings {
 
     @Nullable default Inventory getBackpack(KatzePlayer player) { return null; }
 
+    default void prepareAssets() {}
+
     default void onEnable() {}
 
     @Nullable default Component getEnableError() { return null; }
+
+    default CompletableFuture<Component> prepareStart() { return CompletableFuture.completedFuture(null); }
 
     @Nullable default Component getStartError() { return null; }
 

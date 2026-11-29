@@ -10,6 +10,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionEffectTypeCategory;
+import org.bukkit.attribute.Attribute;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -26,6 +28,7 @@ public final class SavedGamePlayerState {
     List<String> cursor;
     List<Effect> effects;
     double health;
+    boolean wasDead;
     double absorption;
     int food;
     float saturation;
@@ -59,6 +62,7 @@ public final class SavedGamePlayerState {
                 effect.isAmbient(), effect.hasParticles(), effect.hasIcon()
         )).toList();
         data.health = player.getHealth();
+        data.wasDead = data.health == 0;
         data.absorption = player.getAbsorptionAmount();
         data.food = player.getFoodLevel();
         data.saturation = player.getSaturation();
@@ -99,13 +103,37 @@ public final class SavedGamePlayerState {
                     + " slots, got " + (inventory == null ? "none" : inventory.size()));
         }
         if (gameMode == null || cursor == null || cursor.size() != 1 || effects == null
-                || world == null || world.isBlank() || !Double.isFinite(health) || health <= 0 || !Double.isFinite(absorption)
+                || world == null || world.isBlank() || !Double.isFinite(health) || health < 0 || (health == 0 && !wasDead) || (health > 0 && wasDead) || !Double.isFinite(absorption)
                 || absorption < 0 || food < 0 || food > 20 || !Float.isFinite(saturation) || !Float.isFinite(exhaustion)
                 || level < 0 || !Float.isFinite(experience) || experience < 0 || experience > 1
                 || selectedSlot < 0 || selectedSlot > 8 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
             throw new IllegalStateException("Incomplete saved player state");
         }
         for (Effect effect : effects) if (effect == null || effect.type == null) throw new IllegalStateException("Invalid saved potion effect");
+    }
+
+    public boolean wasDead() { return wasDead; }
+
+    double healthForRestore(double maximum) {
+        if (!Double.isFinite(maximum) || maximum <= 0) throw new IllegalStateException("Invalid maximum health");
+        return wasDead ? maximum : Math.min(health, maximum);
+    }
+
+    public Location savedLocation() {
+        validate();
+        World destination = Bukkit.getWorld(NamespacedKey.fromString(world));
+        if (destination == null) throw new IllegalStateException("Missing loadout world: " + world);
+        return new Location(destination, x, y, z, yaw, pitch);
+    }
+
+    public List<ItemStack> takeGameplayItems() {
+        validate();
+        List<ItemStack> items = new ArrayList<>();
+        for (ItemStack item : decode(inventory)) if (item != null) items.add(item);
+        for (ItemStack item : decode(cursor)) if (item != null) items.add(item);
+        inventory = new ArrayList<>(java.util.Collections.nCopies(inventorySize, null));
+        cursor = new ArrayList<>(java.util.Collections.nCopies(1, null));
+        return items;
     }
 
     public void restore(Player player) {
@@ -137,18 +165,21 @@ public final class SavedGamePlayerState {
         player.setItemOnCursor(cursorItem);
         player.getInventory().setHeldItemSlot(selectedSlot);
         player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
-        restoredEffects.forEach(player::addPotionEffect);
-        player.setHealth(health);
+        restoredEffects.stream().filter(effect -> !wasDead || effect.getType().getCategory() != PotionEffectTypeCategory.HARMFUL).forEach(player::addPotionEffect);
+        if (wasDead) {
+            player.setHealth(healthForRestore(player.getAttribute(Attribute.MAX_HEALTH).getValue()));
+            player.setFallDistance(0);
+        } else player.setHealth(health);
         player.setAbsorptionAmount(absorption);
-        player.setFoodLevel(food);
-        player.setSaturation(saturation);
-        player.setExhaustion(exhaustion);
+        player.setFoodLevel(wasDead ? 20 : food);
+        player.setSaturation(wasDead ? 20 : saturation);
+        player.setExhaustion(wasDead ? 0 : exhaustion);
         player.setLevel(level);
         player.setExp(experience);
         player.setTotalExperience(totalExperience);
-        player.setFireTicks(fireTicks);
+        player.setFireTicks(wasDead ? 0 : fireTicks);
         player.setRemainingAir(air);
-        player.setFreezeTicks(freezeTicks);
+        player.setFreezeTicks(wasDead ? 0 : freezeTicks);
     }
 
     private record Effect(String type, int duration, int amplifier, boolean ambient, boolean particles, boolean icon) {}
