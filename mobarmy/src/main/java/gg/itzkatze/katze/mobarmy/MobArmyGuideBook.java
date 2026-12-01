@@ -42,8 +42,13 @@ final class MobArmyGuideBook {
 
     static void give(@NotNull Player player) {
         PlayerInventory inventory = player.getInventory();
-        boolean owned = Arrays.stream(inventory.getContents()).anyMatch(stack -> stack != null && isGuideBook(stack));
-        if (!owned) inventory.addItem(create(player));
+        boolean owned = isGuideBook(player.getItemOnCursor())
+                || Arrays.stream(inventory.getContents()).anyMatch(stack -> stack != null && isGuideBook(stack));
+        if (owned) {
+            refresh(player);
+            return;
+        }
+        inventory.addItem(create(player));
     }
 
     static void refresh(@NotNull Player player) {
@@ -51,10 +56,13 @@ final class MobArmyGuideBook {
         for (int slot = 0; slot < inventory.getSize(); slot++) {
             ItemStack item = inventory.getItem(slot);
             if (item == null || !isGuideBook(item)) continue;
-            ItemStack translated = create(player);
-            item.setItemMeta(translated.getItemMeta());
+            item.setItemMeta(create(player).getItemMeta());
             inventory.setItem(slot, item);
         }
+        ItemStack cursor = player.getItemOnCursor();
+        if (!isGuideBook(cursor)) return;
+        cursor.setItemMeta(create(player).getItemMeta());
+        player.setItemOnCursor(cursor);
     }
 
     static void remove(@NotNull Player player) {

@@ -50,8 +50,10 @@ public final class MobArmy implements Challenge {
 
     @Override
     public void onGameStart() {
+        Bukkit.getOnlinePlayers().stream()
+                .filter(player -> KatzePlayer.adapt(player).isParticipating())
+                .forEach(MobArmyGuideBook::remove);
         game.start();
-        Bukkit.getOnlinePlayers().forEach(MobArmyGuideBook::remove);
     }
 
     @Override
