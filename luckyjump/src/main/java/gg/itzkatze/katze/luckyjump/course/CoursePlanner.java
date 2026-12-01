@@ -39,7 +39,7 @@ public final class CoursePlanner {
         Objects.requireNonNull(counts);
         Objects.requireNonNull(pools);
         Objects.requireNonNull(saved);
-        
+
         if (saved.size() != counts.totalModules()) throw new IllegalArgumentException("Saved course length does not match counts");
 
         Map<String, ModuleDefinition> catalog = new HashMap<>();
