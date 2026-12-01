@@ -2,6 +2,7 @@ package gg.itzkatze.katze.mobarmy;
 
 import gg.itzkatze.katze.KatzeGames;
 import gg.itzkatze.katze.challenges.Challenge;
+import gg.itzkatze.katze.challenges.ChallengeManager;
 import gg.itzkatze.katze.challenges.ChallengeType;
 import gg.itzkatze.katze.challenges.TimerSpec;
 import gg.itzkatze.katze.commands.framework.KatzeCommand;
@@ -15,7 +16,9 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.event.Listener;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
@@ -36,13 +39,26 @@ public final class MobArmy implements Challenge {
         game.installLimits();
         game.load();
         game.enable();
+        if (!ChallengeManager.isGameStarted()) Bukkit.getOnlinePlayers().forEach(MobArmyGuideBook::give);
     }
 
     @Override
-    public void onDisable() {game.disable();}
+    public void onDisable() {
+        game.disable();
+        Bukkit.getOnlinePlayers().forEach(MobArmyGuideBook::remove);
+    }
 
     @Override
-    public void onGameStart() {game.start();}
+    public void onGameStart() {
+        game.start();
+        Bukkit.getOnlinePlayers().forEach(MobArmyGuideBook::remove);
+    }
+
+    @Override
+    public void onLobbyJoin(@NotNull KatzePlayer player) {
+        Player bukkitPlayer = player.getPlayer();
+        if (bukkitPlayer != null) MobArmyGuideBook.give(bukkitPlayer);
+    }
 
     @Override
     public void onGameReset() {game.reset();}

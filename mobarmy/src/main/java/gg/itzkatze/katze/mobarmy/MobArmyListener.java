@@ -17,9 +17,11 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.TNTPrimed;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
@@ -56,6 +58,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerLocaleChangeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -343,6 +346,23 @@ final class MobArmyListener implements Listener {
         if (waiting(event.getPlayer())) return;
         if (!game.protectedPhase()) return;
         if (game.blocked(event.getPlayer())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void openGuideBook(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK && event.getAction() != Action.RIGHT_CLICK_AIR) return;
+        if (event.useItemInHand() != Event.Result.DENY) return;
+        ItemStack item = event.getItem();
+        if (item == null || !MobArmyGuideBook.isGuideBook(item)) return;
+        event.getPlayer().openBook(MobArmyGuideBook.create(event.getPlayer()));
+    }
+
+    @EventHandler
+    public void refreshGuideBook(PlayerLocaleChangeEvent event) {
+        Player player = event.getPlayer();
+        later(() -> {
+            if (player.isOnline()) MobArmyGuideBook.refresh(player);
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
