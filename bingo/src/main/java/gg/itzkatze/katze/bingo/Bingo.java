@@ -22,7 +22,10 @@ import gg.itzkatze.katze.recipe.RecipeCommand;
 import gg.itzkatze.katze.util.StringUtility;
 import gg.itzkatze.katze.util.KatzeColor;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -36,9 +39,25 @@ public final class Bingo implements Challenge {
     @Override public GameEntryPolicy getEntryPolicy() { return new BingoEntryPolicy(matches, pack); }
     @Override public Component getEnableError() { return pack.configurationError(); }
     @Override public Component getStartError() { return matches.startError(); }
-    @Override public void onEnable() { matches.load(); pack.enable(); }
-    @Override public void onDisable() { pack.disable(); }
-    @Override public void onGameStart() { matches.start(); }
+    @Override public void onEnable() {
+        matches.load();
+        pack.enable();
+        if (!ChallengeManager.isGameStarted()) Bukkit.getOnlinePlayers().forEach(BingoGuideBook::give);
+    }
+    @Override public void onDisable() {
+        pack.disable();
+        Bukkit.getOnlinePlayers().forEach(BingoGuideBook::remove);
+    }
+    @Override public void onGameStart() {
+        Bukkit.getOnlinePlayers().stream()
+                .filter(player -> KatzePlayer.adapt(player).isParticipating())
+                .forEach(BingoGuideBook::remove);
+        matches.start();
+    }
+    @Override public void onLobbyJoin(@NotNull KatzePlayer player) {
+        Player bukkitPlayer = player.getPlayer();
+        if (bukkitPlayer != null) BingoGuideBook.give(bukkitPlayer);
+    }
     @Override public void onGameReset() { matches.reset(); }
     @Override public void saveData() { matches.save(); }
     @Override public void loadData() { matches.load(); }
