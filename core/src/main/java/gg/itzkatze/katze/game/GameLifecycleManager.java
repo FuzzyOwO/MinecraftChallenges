@@ -25,6 +25,7 @@ import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
+import org.bukkit.Statistic;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -116,6 +117,7 @@ public class GameLifecycleManager implements Listener {
                 SpectatorManager.enterSpectatorMode(player.getPlayer());
             } else {
                 player.getPlayer().setGameMode(GameMode.SURVIVAL);
+                player.getPlayer().setStatistic(Statistic.TIME_SINCE_REST, 0);
             }
             player.getPlayer().getInventory().clear();
             player.getPlayer().setHealth(20);

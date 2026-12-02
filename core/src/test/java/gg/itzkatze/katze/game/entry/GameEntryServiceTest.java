@@ -15,6 +15,7 @@ import gg.itzkatze.katze.spectator.SpectatorReason;
 import org.bukkit.Location;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
+import org.bukkit.Statistic;
 import org.bukkit.World;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.PlayerInventory;
@@ -87,8 +88,10 @@ class GameEntryServiceTest {
         };
         GameEntryService service = new GameEntryService(policy);
         service.beginRound(round, Set.of(id));
-        Player player = roundStartPlayer(id);
+        AtomicInteger timeSinceRest = new AtomicInteger(100_000);
+        Player player = roundStartPlayer(id, timeSinceRest);
         assertEquals(EntryResult.ENTERED, service.enter(player, round, EntryReason.ROUND_START));
+        assertEquals(0, timeSinceRest.get());
         assertEquals(EntryResult.DENIED, service.enter(player, round, EntryReason.ROUND_START));
         assertEquals(1, admissions.get());
     }
@@ -212,7 +215,7 @@ class GameEntryServiceTest {
                     if (method.getName().equals("getHealth")) return 20d;
                     if (method.getName().equals("getAbsorptionAmount")) return 0d;
                     if (List.of("getSaturation", "getExhaustion", "getExp").contains(method.getName())) return 0f;
-                    if (List.of("getFoodLevel", "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getRemainingAir").contains(method.getName())) return 0;
+                    if (List.of("getFoodLevel", "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getStatistic", "getRemainingAir").contains(method.getName())) return 0;
                     if (method.getName().equals("teleport")) return true;
                     return null;
                 });
@@ -272,12 +275,12 @@ class GameEntryServiceTest {
                     case "getFoodLevel" -> 20;
                     case "getSaturation" -> 5f;
                     case "getExhaustion", "getExp" -> 0f;
-                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks" -> 0;
+                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getStatistic" -> 0;
                     case "getRemainingAir" -> 300;
                     case "getGameMode" -> org.bukkit.GameMode.SURVIVAL;
                     case "getLocation" -> new Location(world, 1, 70, 2);
                     case "teleport" -> true;
-                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "kick" -> null;
+                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "setStatistic", "kick" -> null;
                     default -> throw new AssertionError(method.getName());
                 });
         GameEntryPolicy entryPolicy = new GameEntryPolicy() {
@@ -321,12 +324,12 @@ class GameEntryServiceTest {
                     case "getFoodLevel" -> 20;
                     case "getSaturation" -> 5f;
                     case "getExhaustion", "getExp" -> 0f;
-                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks" -> 0;
+                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getStatistic" -> 0;
                     case "getRemainingAir" -> 300;
                     case "getGameMode" -> org.bukkit.GameMode.SURVIVAL;
                     case "getLocation" -> new Location(world, 1, 70, 2);
                     case "teleport" -> true;
-                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "kick" -> null;
+                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "setStatistic", "kick" -> null;
                     default -> throw new AssertionError(method.getName());
                 });
         GameEntryPolicy entryPolicy = new GameEntryPolicy() {
@@ -385,12 +388,12 @@ class GameEntryServiceTest {
                     case "getFoodLevel" -> 20;
                     case "getSaturation" -> 5f;
                     case "getExhaustion", "getExp" -> 0f;
-                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks" -> 0;
+                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getStatistic" -> 0;
                     case "getRemainingAir" -> 300;
                     case "getGameMode" -> org.bukkit.GameMode.SURVIVAL;
                     case "getLocation" -> new Location(world, 1, 70, 2);
                     case "teleport" -> true;
-                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "kick" -> null;
+                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "setStatistic", "kick" -> null;
                     default -> throw new AssertionError(method.getName());
                 });
         GameEntryPolicy entryPolicy = new GameEntryPolicy() {
@@ -449,12 +452,12 @@ class GameEntryServiceTest {
                     case "getFoodLevel" -> 20;
                     case "getSaturation" -> 5f;
                     case "getExhaustion", "getExp" -> 0f;
-                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks" -> 0;
+                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getStatistic" -> 0;
                     case "getRemainingAir" -> 300;
                     case "getGameMode" -> org.bukkit.GameMode.SURVIVAL;
                     case "getLocation" -> new Location(world, 1, 70, 2);
                     case "teleport" -> true;
-                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "kick" -> null;
+                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "setStatistic", "kick" -> null;
                     default -> throw new AssertionError(method.getName());
                 });
         GameEntryPolicy entryPolicy = new GameEntryPolicy() {
@@ -608,7 +611,7 @@ class GameEntryServiceTest {
                     case "getHealth" -> 20d;
                     case "getAbsorptionAmount" -> 0d;
                     case "getSaturation", "getExhaustion", "getExp" -> 0f;
-                    case "getFoodLevel", "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getRemainingAir" -> 0;
+                    case "getFoodLevel", "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getStatistic", "getRemainingAir" -> 0;
                     case "teleport" -> true;
                     default -> null;
                 });
@@ -714,12 +717,12 @@ class GameEntryServiceTest {
                     case "getFoodLevel" -> 20;
                     case "getSaturation" -> 5f;
                     case "getExhaustion", "getExp" -> 0f;
-                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks" -> 0;
+                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getStatistic" -> 0;
                     case "getRemainingAir" -> 300;
                     case "getGameMode" -> org.bukkit.GameMode.ADVENTURE;
                     case "getLocation" -> new Location(world, 0, 190, 0);
                     case "teleport" -> true;
-                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "kick" -> null;
+                    case "closeInventory", "setItemOnCursor", "setGameMode", "setHealth", "setFoodLevel", "setSaturation", "setFireTicks", "setAbsorptionAmount", "setExhaustion", "setLevel", "setExp", "setTotalExperience", "setRemainingAir", "setFreezeTicks", "setStatistic", "kick" -> null;
                     default -> throw new AssertionError(method.getName());
                 });
         GameEntryPolicy entryPolicy = new GameEntryPolicy() {
@@ -943,6 +946,10 @@ class GameEntryServiceTest {
         }
     }
     private Player roundStartPlayer(UUID id) {
+        return roundStartPlayer(id, new AtomicInteger());
+    }
+
+    private Player roundStartPlayer(UUID id, AtomicInteger timeSinceRest) {
         World world = (World) Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[]{World.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("getKey")) return NamespacedKey.minecraft("overworld");
@@ -959,6 +966,12 @@ class GameEntryServiceTest {
         return (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "getUniqueId" -> id;
+                    case "getStatistic" -> timeSinceRest.get();
+                    case "setStatistic" -> {
+                        assertEquals(Statistic.TIME_SINCE_REST, args[0]);
+                        timeSinceRest.set((Integer) args[1]);
+                        yield null;
+                    }
                     case "getInventory" -> inventory;
                     case "getItemOnCursor" -> null;
                     case "getActivePotionEffects" -> List.of();

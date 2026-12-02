@@ -6,6 +6,7 @@ import org.bukkit.GameMode;
 import org.bukkit.World;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.Statistic;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
@@ -39,6 +40,7 @@ public final class SavedGamePlayerState {
     int fireTicks;
     int air;
     int freezeTicks;
+    int timeSinceRest;
     int selectedSlot;
     String world;
     double x;
@@ -73,6 +75,7 @@ public final class SavedGamePlayerState {
         data.fireTicks = player.getFireTicks();
         data.air = player.getRemainingAir();
         data.freezeTicks = player.getFreezeTicks();
+        data.timeSinceRest = player.getStatistic(Statistic.TIME_SINCE_REST);
         data.selectedSlot = player.getInventory().getHeldItemSlot();
         data.world = location.getWorld().getKey().toString();
         data.x = location.getX();
@@ -180,6 +183,7 @@ public final class SavedGamePlayerState {
         player.setFireTicks(wasDead ? 0 : fireTicks);
         player.setRemainingAir(air);
         player.setFreezeTicks(wasDead ? 0 : freezeTicks);
+        player.setStatistic(Statistic.TIME_SINCE_REST, timeSinceRest);
     }
 
     private record Effect(String type, int duration, int amplifier, boolean ambient, boolean particles, boolean icon) {}

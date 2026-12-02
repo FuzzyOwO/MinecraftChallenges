@@ -22,6 +22,7 @@ import org.bukkit.GameMode;
 import org.bukkit.World;
 import gg.itzkatze.katze.game.GameWorldManager;
 import org.bukkit.Location;
+import org.bukkit.Statistic;
 
 public final class GameEntryService {
     private static final GameEntryService INSTANCE = new GameEntryService();
@@ -342,6 +343,7 @@ public final class GameEntryService {
                 player.setFoodLevel(20);
                 player.setSaturation(20);
                 player.setFireTicks(0);
+                player.setStatistic(Statistic.TIME_SINCE_REST, 0);
             } else if (reason == EntryReason.REJOIN || reason == EntryReason.RESTORE) {
                 SavedGamePlayerState saved = savedStates.get(playerId);
                 if (saved == null) return EntryResult.DENIED;
