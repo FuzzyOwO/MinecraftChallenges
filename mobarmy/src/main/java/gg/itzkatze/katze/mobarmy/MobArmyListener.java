@@ -489,7 +489,26 @@ final class MobArmyListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void change(EntityChangeBlockEvent event) {if (game.arena.owns(event.getBlock().getWorld())) event.setCancelled(true);}
+    public void change(EntityChangeBlockEvent event) {
+        if (!game.arena.owns(event.getBlock().getWorld())) return;
+        if (!(event.getEntity() instanceof Player player) || !isCake(event.getBlock())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!game.combat()) return;
+        var side = game.side(player.getUniqueId());
+        if (side == null || game.blocked(player)) {
+            event.setCancelled(true);
+            return;
+        }
+        game.arena.remember(side, event.getBlock(), false);
+        game.dirty();
+    }
+
+    private static boolean isCake(Block block) {
+        Material type = block.getType();
+        return type == Material.CAKE || type.name().endsWith("CANDLE_CAKE");
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void burn(BlockBurnEvent event) {if (game.arena.owns(event.getBlock().getWorld())) event.setCancelled(true);}

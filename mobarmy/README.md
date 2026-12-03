@@ -31,6 +31,7 @@ Collect an army, send it against your opponents, and finish their waves in the *
 - A wave ends when all its mobs are defeated. Mobs arrive gradually.
 - **No PvP.** You may place defenses and break player-placed blocks; the arena itself is protected.
 - Arena mobs drop **no loot or XP**, so bring supplies.
+- A **cake you place** can be eaten in your arena to heal between waves.
 - Captured iron golems attack players; golems created or spawned during battle are friendly.
 - Use `/tracker` when **five or fewer mobs remain**, including mobs still waiting to spawn.
 - **Fastest total time wins; tied times share the win.** Finished teams can watch the remaining teams.
