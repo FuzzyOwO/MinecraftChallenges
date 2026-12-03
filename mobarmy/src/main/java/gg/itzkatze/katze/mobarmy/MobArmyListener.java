@@ -405,7 +405,7 @@ final class MobArmyListener implements Listener {
         if (event.getInventory().getHolder() instanceof MobArmyMenus.Backpack backpack) {
             if (!backpack.accessible(player)) event.setCancelled(true);
             else game.dirty();
-        } else if (game.protectedPhase() && game.roof(player)) event.setCancelled(true);
+        } else if (game.preparing(player)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -414,7 +414,7 @@ final class MobArmyListener implements Listener {
         if (event.getInventory().getHolder() instanceof MobArmyMenus.Backpack backpack) {
             if (!backpack.accessible(player)) event.setCancelled(true);
             else game.dirty();
-        } else if (game.protectedPhase() && game.roof(player)) event.setCancelled(true);
+        } else if (game.preparing(player)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

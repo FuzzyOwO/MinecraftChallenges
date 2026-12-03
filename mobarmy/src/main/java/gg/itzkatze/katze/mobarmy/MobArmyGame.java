@@ -235,6 +235,11 @@ final class MobArmyGame {
         return side != null && (side.preparing || side.roofTicks.containsKey(player.getUniqueId()));
     }
 
+    boolean preparing(Player player) {
+        var side = side(player.getUniqueId());
+        return side != null && side.preparing;
+    }
+
     boolean blocked(Player player) {
         var side = side(player.getUniqueId());
         return protectedPhase() && (side == null || match.phase != MobArmyMatch.Phase.COMBAT || side.finished || roof(player));
