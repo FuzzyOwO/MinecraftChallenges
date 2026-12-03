@@ -8,6 +8,7 @@ import gg.itzkatze.katze.challenges.ChallengeType;
 import gg.itzkatze.katze.configuration.ChallengeSettingsManager;
 import gg.itzkatze.katze.configuration.states.OnOffState;
 import org.bukkit.Bukkit;
+import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Server;
@@ -15,16 +16,24 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.Container;
 import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Bed;
 import org.bukkit.block.data.type.Door;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
+import org.bukkit.event.world.LootGenerateEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.loot.LootContext;
+import org.bukkit.loot.LootTable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -61,6 +70,98 @@ class RandomizerDropsTest {
         assertEquals(4, mined.getAmount());
         assertEquals(17, chest.getFirst().getAmount());
         assertEquals(2, mob.getFirst().getAmount());
+    }
+
+    @Test void itemsStoredInAChestDropUnchangedWhenTheChestIsBroken() throws ReflectiveOperationException {
+        RandomizerGameListener randomizer = new RandomizerGameListener(List.of(Material.DIAMOND, Material.EMERALD), Stack::new);
+        World world = proxy(World.class, Map.of("getUID", UUID.randomUUID(), "hashCode", 42));
+        Player player = proxy(Player.class, Map.of("getUniqueId", UUID.randomUUID()));
+        Location chestLocation = new Location(world, 3, 64, 3);
+        List<ItemStack> generatedLoot = new ArrayList<>(List.of(new Stack(Material.COAL, 4)));
+        Container unopenedChest = chest(chestLocation, List.of());
+
+        withRandomizerEnabled(true, () -> {
+            randomizer.onLootGenerate(lootGenerated(world, unopenedChest, generatedLoot));
+            ItemStack randomizedLoot = generatedLoot.getFirst();
+            assertNotEquals(Material.COAL, randomizedLoot.getType());
+
+            ItemStack placedByPlayer = new Stack(Material.IRON_INGOT, 1);
+            Container chest = chest(chestLocation, List.of(randomizedLoot, placedByPlayer));
+            Block chestBlock = proxy(Block.class, Map.of("getLocation", chestLocation, "getState", chest));
+            randomizer.onBlockBreak(new BlockBreakEvent(chestBlock, player));
+
+            Item chestItem = dropItem(Material.CHEST, 1, chestLocation);
+            Item lootDrop = dropItem(randomizedLoot.getType(), randomizedLoot.getAmount(), chestLocation);
+            Item storedDrop = dropItem(Material.IRON_INGOT, 1, chestLocation);
+            randomizer.onBlockDrop(new BlockDropItemEvent(chestBlock, chest, player, List.of(chestItem, lootDrop, storedDrop)));
+
+            assertEquals(randomizedLoot.getType(), lootDrop.getItemStack().getType());
+            assertEquals(randomizedLoot.getAmount(), lootDrop.getItemStack().getAmount());
+            assertEquals(Material.IRON_INGOT, storedDrop.getItemStack().getType());
+            assertNotEquals(Material.CHEST, chestItem.getItemStack().getType());
+        });
+    }
+
+    @Test void lootOfANeverOpenedChestIsRandomizedOnceWhenTheChestIsBroken() throws ReflectiveOperationException {
+        RandomizerGameListener randomizer = new RandomizerGameListener(List.of(Material.DIAMOND, Material.EMERALD), Stack::new);
+        World world = proxy(World.class, Map.of("getUID", UUID.randomUUID(), "hashCode", 42));
+        Player player = proxy(Player.class, Map.of("getUniqueId", UUID.randomUUID()));
+        Location chestLocation = new Location(world, 3, 64, 3);
+        Container chest = chest(chestLocation, List.of());
+        Block chestBlock = proxy(Block.class, Map.of("getLocation", chestLocation, "getState", chest));
+
+        withRandomizerEnabled(true, () -> {
+            randomizer.onBlockBreak(new BlockBreakEvent(chestBlock, player));
+            List<ItemStack> generatedLoot = new ArrayList<>(List.of(new Stack(Material.COAL, 4)));
+            randomizer.onLootGenerate(lootGenerated(world, chest, generatedLoot));
+
+            Item lootDrop = dropItem(generatedLoot.getFirst().getType(), generatedLoot.getFirst().getAmount(), chestLocation);
+            randomizer.onBlockDrop(new BlockDropItemEvent(chestBlock, chest, player, List.of(lootDrop)));
+
+            assertEquals(generatedLoot.getFirst().getType(), lootDrop.getItemStack().getType());
+        });
+    }
+
+    @Test void explosionDoesNotRandomizeChestContentsAgain() throws ReflectiveOperationException {
+        RandomizerGameListener randomizer = new RandomizerGameListener(List.of(Material.DIAMOND, Material.EMERALD), Stack::new);
+        World world = proxy(World.class, Map.of("getUID", UUID.randomUUID()));
+        Player player = proxy(Player.class, Map.of("getUniqueId", UUID.randomUUID()));
+        Location chestLocation = new Location(world, 3, 64, 3);
+        ItemStack storedByPlayer = new Stack(Material.IRON_INGOT, 3);
+        Container chest = chest(chestLocation, List.of(storedByPlayer));
+        Block chestBlock = proxy(Block.class, Map.of("getLocation", chestLocation, "getState", chest));
+        LivingEntity exploder = proxy(LivingEntity.class, Map.of("getKiller", player));
+        Location explosionLocation = new Location(world, 3.5, 64, 3.5);
+
+        withRandomizerEnabled(true, () -> {
+            randomizer.onEntityExplode(new EntityExplodeEvent(exploder, explosionLocation,
+                    new ArrayList<>(List.of(chestBlock)), 4f, ExplosionResult.DESTROY));
+
+            Item lootDrop = dropItem(Material.IRON_INGOT, 3, chestLocation);
+            randomizer.onItemSpawn(new ItemSpawnEvent(lootDrop));
+
+            assertEquals(Material.IRON_INGOT, lootDrop.getItemStack().getType());
+            assertEquals(3, lootDrop.getItemStack().getAmount());
+        });
+    }
+
+    private static Container chest(Location location, List<ItemStack> contents) {
+        Inventory inventory = proxy(Inventory.class,
+                (instance, method, args) -> switch (method.getName()) {
+                    case "getContents" -> contents.toArray(new ItemStack[0]);
+                    default -> throw new AssertionError(method.getName());
+                });
+        return proxy(Container.class, (instance, method, args) -> switch (method.getName()) {
+            case "getLocation" -> location;
+            case "getSnapshotInventory" -> inventory;
+            case "getBlockData" -> proxy(BlockData.class, Map.of());
+            default -> throw new AssertionError(method.getName());
+        });
+    }
+
+    private static LootGenerateEvent lootGenerated(World world, InventoryHolder holder, List<ItemStack> items) {
+        return new LootGenerateEvent(world, null, holder, proxy(LootTable.class, Map.of()),
+                new LootContext.Builder(((BlockState) holder).getLocation()).build(), items, false);
     }
 
     @Test void dirtAndGrassUseTheirActualDirtDrop() {
