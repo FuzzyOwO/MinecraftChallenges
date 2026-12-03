@@ -172,7 +172,7 @@ public final class MobArmy implements Challenge {
             if (!opponents.isEmpty()) lines.add(Component.translatable("katze.replay.sidebar.opponent",
                     TextArg.text("player", opponents.get(Math.min(side.opponent, opponents.size() - 1)).name())));
             lines.add(Component.translatable("katze.replay.sidebar.wave", TextArg.number("wave", side.wave + 1)));
-            lines.add(Component.translatable("katze.replay.sidebar.mobs_left", TextArg.number("count", side.live.size() + side.queue.size())));
+            lines.add(Component.translatable("katze.replay.sidebar.mobs_left", TextArg.number("count", side.live.size() + side.queue.size() + side.summons.size())));
             lines.add(Component.translatable("katze.replay.sidebar.battle_time", TextArg.text("time", MobArmyGame.time(side))));
             lines.add(Component.translatable("katze.replay.sidebar.deaths", TextArg.number("count", side.deaths.getOrDefault(target.getUuid(), 0))));
             Long respawn = side.roofTicks.get(target.getUuid());

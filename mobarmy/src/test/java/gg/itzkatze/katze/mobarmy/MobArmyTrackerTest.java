@@ -30,6 +30,13 @@ class MobArmyTrackerTest {
         assertFalse(MobArmyTracker.available(side));
     }
 
+    @Test void ownSummonsCountAsRemainingMobsForTheTracker() {
+        var side = new MobArmyMatch.Side();
+        assertFalse(MobArmyTracker.available(side));
+        side.summons.put(UUID.randomUUID(), "IRON_GOLEM");
+        assertTrue(MobArmyTracker.available(side));
+    }
+
     @Test void nearestTargetIgnoresDeadMobsAndOtherTeamWorlds() {
         World world = world(), other = world();
         LivingEntity near = mob(new Location(world, 3, 84, 0), false);

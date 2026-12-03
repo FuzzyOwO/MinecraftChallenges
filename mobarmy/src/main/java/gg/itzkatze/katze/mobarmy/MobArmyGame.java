@@ -431,7 +431,16 @@ final class MobArmyGame {
                     if (!arena.insideMob(index, living.getLocation())) living.teleport(arena.spawn(index, living));
                     if (living instanceof Mob mobEntity) MobArmyTargeting.update(mobEntity, side, fighters, refreshFlyingTargets);
                 }
-                if (side.queue.isEmpty() && side.live.isEmpty()) advance(side);
+                int sideIndex = match.sides.indexOf(side);
+                for (UUID uuid : new ArrayList<>(side.summons.keySet())) {
+                    if (!(Bukkit.getEntity(uuid) instanceof LivingEntity summon) || summon.isDead()) {
+                        side.summons.remove(uuid);
+                        dirty();
+                        continue;
+                    }
+                    if (!arena.insideMob(sideIndex, summon.getLocation())) summon.teleport(arena.spawn(sideIndex, summon));
+                }
+                if (match.waveComplete(side)) advance(side);
             }
             if (match.sides.stream().allMatch(side -> side.finished)) results();
         }
@@ -465,8 +474,17 @@ final class MobArmyGame {
         entity.setRemoveWhenFarAway(false);
         entity.getPersistentDataContainer().set(MATCH, PersistentDataType.STRING, match.id.toString());
         entity.getPersistentDataContainer().set(WAVE, PersistentDataType.STRING, side.id + ":" + side.opponent + ":" + side.wave);
+        side.summons.remove(entity.getUniqueId());
         side.live.put(entity.getUniqueId(), live(entity));
         dirty();
+    }
+
+    boolean summon(MobArmyMatch.Side side, LivingEntity entity) {
+        if (match == null || !match.summon(side, entity.getUniqueId(), entity.getType().name())) return false;
+        entity.setPersistent(true);
+        entity.setRemoveWhenFarAway(false);
+        dirty();
+        return true;
     }
 
     MobArmyMatch.Side tracked(Entity entity) {
@@ -478,6 +496,13 @@ final class MobArmyGame {
         if (side != null) {
             side.live.remove(entity.getUniqueId());
             dirty();
+        }
+        if (match == null) return;
+        for (MobArmyMatch.Side summoner : match.sides) {
+            if (summoner.summons.remove(entity.getUniqueId()) != null) {
+                dirty();
+                return;
+            }
         }
     }
 
@@ -597,6 +622,7 @@ final class MobArmyGame {
         side.ready = true;
         side.queue.clear();
         side.live.clear();
+        side.summons.clear();
         arena.clearEntities(match.sides.indexOf(side));
         online(side, this::finish);
         if (match.phase == MobArmyMatch.Phase.CONFIGURATION && match.sides.stream().allMatch(entry -> entry.ready)) beginCombat();

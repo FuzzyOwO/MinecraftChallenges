@@ -33,7 +33,9 @@ Collect an army, send it against your opponents, and finish their waves in the *
 - Arena mobs drop **no loot or XP**, so bring supplies.
 - A **cake you place** can be eaten in your arena to heal between waves.
 - Captured iron golems attack players; golems created or spawned during battle are friendly.
-- Use `/tracker` when **five or fewer mobs remain**, including mobs still waiting to spawn.
+- Summon **up to 10 of each mob type per wave** with spawn eggs, builds, breeding, or buckets.
+- A wave only ends once your own summons are gone, so **kill them before the next wave starts**.
+- Use `/tracker` when **five or fewer mobs remain**, including mobs still waiting to spawn and your own summons.
 - **Fastest total time wins; tied times share the win.** Finished teams can watch the remaining teams.
 
 ## Deaths and supplies

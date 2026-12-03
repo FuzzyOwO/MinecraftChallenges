@@ -1,6 +1,7 @@
 package gg.itzkatze.katze.mobarmy;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -205,6 +206,8 @@ class MobArmyMatchTest {
         side.ready = true;
         side.roofTicks.put(side.members.keySet().iterator().next(), 123L);
         side.live.put(UUID.randomUUID(), new MobArmyMatch.LiveMob("full-entity", 10, 80, 12, 90, 20));
+        side.summons.put(UUID.randomUUID(), "IRON_GOLEM");
+        side.summonSpawns.put("IRON_GOLEM", 3);
         var gson = new Gson();
         var restored = gson.fromJson(gson.toJson(match), MobArmyMatch.class);
         restored.validate();
@@ -213,7 +216,54 @@ class MobArmyMatchTest {
         assertEquals("full-entity", restored.sides.getFirst().live.values().iterator().next().data());
         assertEquals(side.roofTicks, restored.sides.getFirst().roofTicks);
         assertEquals(side.queue.getFirst().variant, restored.sides.getFirst().queue.getFirst().variant);
+        assertEquals(List.of("IRON_GOLEM"), List.copyOf(restored.sides.getFirst().summons.values()));
+        assertEquals(3, restored.sides.getFirst().summonSpawns.get("IRON_GOLEM").intValue());
         assertTrue(restored.sides.getFirst().ready);
+    }
+
+    @Test void summonAllowanceIsTenPerTypePerWaveWithoutRefundOnKill() {
+        var match = match(2);
+        match.phase = MobArmyMatch.Phase.COMBAT;
+        var side = match.sides.getFirst();
+        match.prepareWave(side);
+        for (int i = 0; i < MobArmyMatch.SUMMON_LIMIT; i++) assertTrue(match.summon(side, UUID.randomUUID(), "IRON_GOLEM"));
+        assertFalse(match.summon(side, UUID.randomUUID(), "IRON_GOLEM"));
+        assertTrue(match.summon(side, UUID.randomUUID(), "SNOW_GOLEM"));
+        assertEquals(MobArmyMatch.SUMMON_LIMIT, side.summonSpawns.get("IRON_GOLEM").intValue());
+        side.summons.values().removeIf(type -> type.equals("IRON_GOLEM"));
+        assertFalse(match.summon(side, UUID.randomUUID(), "IRON_GOLEM"));
+        match.prepareWave(side);
+        assertTrue(side.summons.isEmpty());
+        assertTrue(side.summonSpawns.isEmpty());
+        assertTrue(match.summon(side, UUID.randomUUID(), "IRON_GOLEM"));
+    }
+
+    @Test void summonsKeepTheWaveOpenUntilTheyAreGone() {
+        var match = match(2);
+        match.phase = MobArmyMatch.Phase.COMBAT;
+        var side = match.sides.getFirst();
+        match.prepareWave(side);
+        assertTrue(match.waveComplete(side));
+        UUID helper = UUID.randomUUID();
+        assertTrue(match.summon(side, helper, "IRON_GOLEM"));
+        assertFalse(match.waveComplete(side));
+        assertThrows(IllegalStateException.class, () -> match.advance(side));
+        side.summons.remove(helper);
+        assertTrue(match.waveComplete(side));
+        assertEquals(MobArmyMatch.Progress.WAVE, match.advance(side));
+    }
+
+    @Test void summonAllowanceDefaultsSurviveOlderSnapshots() {
+        var match = match(2);
+        JsonObject tree = new Gson().toJsonTree(match).getAsJsonObject();
+        tree.getAsJsonArray("sides").forEach(entry -> {
+            entry.getAsJsonObject().remove("summons");
+            entry.getAsJsonObject().remove("summonSpawns");
+        });
+        MobArmyMatch restored = new Gson().fromJson(tree, MobArmyMatch.class);
+        restored.validate();
+        assertTrue(restored.sides.getFirst().summons.isEmpty());
+        assertTrue(restored.sides.getFirst().summonSpawns.isEmpty());
     }
 
     @Test void invalidRecoveryCannotSilentlyStartFresh() {

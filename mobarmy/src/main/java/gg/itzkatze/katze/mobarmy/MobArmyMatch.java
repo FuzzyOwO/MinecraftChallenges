@@ -12,6 +12,8 @@ import java.util.UUID;
 
 public final class MobArmyMatch {
 
+    public static final int SUMMON_LIMIT = 10;
+
     int version = 1;
     String minecraftVersion;
     String arenaFingerprint;
@@ -78,10 +80,30 @@ public final class MobArmyMatch {
         if (phase != Phase.COMBAT || side.finished || side.preparing) throw new IllegalStateException("Not fighting");
         side.queue = new ArrayList<>(opponents(side).get(side.opponent).mobs.stream().filter(mob -> mob.wave == side.wave).toList());
         side.spawnTicks = 0;
+        side.summons = new LinkedHashMap<>();
+        side.summonSpawns = new HashMap<>();
+        side.summonNotice = null;
+    }
+
+    boolean summon(Side side, UUID entity, String type) {
+        if (side.summonSpawns.getOrDefault(type, 0) >= SUMMON_LIMIT) return false;
+        side.summons.put(entity, type);
+        side.summonSpawns.merge(type, 1, Integer::sum);
+        return true;
+    }
+
+    boolean notifySummon(Side side, String type) {
+        if (type.equals(side.summonNotice)) return false;
+        side.summonNotice = type;
+        return true;
+    }
+
+    boolean waveComplete(Side side) {
+        return side.queue.isEmpty() && side.live.isEmpty() && side.summons.isEmpty();
     }
 
     Progress advance(Side side) {
-        if (phase != Phase.COMBAT || side.finished || side.preparing || !side.queue.isEmpty() || !side.live.isEmpty()) {
+        if (phase != Phase.COMBAT || side.finished || side.preparing || !waveComplete(side)) {
             throw new IllegalStateException("Wave is not complete");
         }
         if (side.wave < 2) {
@@ -121,7 +143,7 @@ public final class MobArmyMatch {
         for (Side side : sides) {
             if (side.id == null || !ids.add(side.id) || side.members == null || side.members.isEmpty()
                     || side.mobs == null || side.deaths == null || side.roofTicks == null || side.live == null
-                    || side.queue == null || side.baselines == null || side.players == null || side.pendingBaseline == null
+                    || side.queue == null || side.summons == null || side.summonSpawns == null || side.baselines == null || side.players == null || side.pendingBaseline == null
                     || side.backpack == null || side.backpackBaseline == null || side.blocks == null || side.elapsedTicks < 0
                     || side.opponent < 0 || side.opponent >= sides.size() - 1 || side.wave < 0 || side.wave > 2
                     || side.spawnTicks < 0 || side.spawnTicks > 3) throw new IllegalStateException("Invalid MobArmy side");
@@ -145,6 +167,14 @@ public final class MobArmyMatch {
                         || !Double.isFinite(mob.x()) || !Double.isFinite(mob.y()) || !Double.isFinite(mob.z())) {
                     throw new IllegalStateException("Invalid live mob snapshot");
                 }
+            }
+            for (Map.Entry<UUID, String> entry : side.summons.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null || entry.getValue().isEmpty()) {
+                    throw new IllegalStateException("Invalid summon");
+                }
+            }
+            if (side.summonSpawns.values().stream().anyMatch(count -> count == null || count < 0)) {
+                throw new IllegalStateException("Invalid summon allowance");
             }
             if (phase == Phase.COMBAT && !deferredAdmissions && !side.forfeited && !side.baselines.keySet().containsAll(side.members.keySet())) {
                 throw new IllegalStateException("Missing combat loadout");
@@ -180,6 +210,9 @@ public final class MobArmyMatch {
         int spawnTicks;
         List<CapturedMob> queue = new ArrayList<>();
         Map<UUID, LiveMob> live = new LinkedHashMap<>();
+        Map<UUID, String> summons = new LinkedHashMap<>();
+        Map<String, Integer> summonSpawns = new HashMap<>();
+        String summonNotice;
         Map<UUID, Integer> deaths = new HashMap<>();
         Map<UUID, Long> roofTicks = new HashMap<>();
         Map<UUID, PlayerLoadout> baselines = new HashMap<>();

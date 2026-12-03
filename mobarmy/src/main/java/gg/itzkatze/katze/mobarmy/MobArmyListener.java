@@ -70,9 +70,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 final class MobArmyListener implements Listener {
+
+    private static final Set<CreatureSpawnEvent.SpawnReason> SUMMON_REASONS = Set.of(CreatureSpawnEvent.SpawnReason.SPAWNER_EGG,
+            CreatureSpawnEvent.SpawnReason.DISPENSE_EGG, CreatureSpawnEvent.SpawnReason.BUILD_IRONGOLEM,
+            CreatureSpawnEvent.SpawnReason.BUILD_COPPERGOLEM, CreatureSpawnEvent.SpawnReason.BUILD_SNOWMAN,
+            CreatureSpawnEvent.SpawnReason.BUILD_WITHER, CreatureSpawnEvent.SpawnReason.BREEDING, CreatureSpawnEvent.SpawnReason.BUCKET);
 
     private final MobArmyGame game;
     private final Map<UUID, MobArmyMatch.CapturedMob> lethal = new HashMap<>();
@@ -196,12 +202,29 @@ final class MobArmyListener implements Listener {
             event.setCancelled(true);
             return;
         }
+        MobArmyMatch.Side side = game.match.sides.get(index);
+        boolean friendlyGolem = false;
         if (event.getEntity() instanceof IronGolem golem && !MobCapture.hostileGolem(golem)) {
             golem.setPlayerCreated(true);
+            friendlyGolem = true;
+        }
+        if (summonReason(event.getSpawnReason())) {
+            if (game.summon(side, event.getEntity())) return;
+            event.setCancelled(true);
+            EntityType type = event.getEntity().getType();
+            if (game.match.notifySummon(side, type.name())) {
+                MobArmyGame.online(side, player -> {
+                    player.sendMessage(Component.translatable("katze.mobarmy.summon.limit",
+                            TextArg.number("amount", MobArmyMatch.SUMMON_LIMIT), TextArg.text("mob", type.name().toLowerCase(Locale.ROOT))));
+                    player.sendMessage(Component.translatable("katze.mobarmy.summon.blocked"));
+                });
+            }
             return;
         }
-        game.track(game.match.sides.get(index), event.getEntity());
+        if (!friendlyGolem) game.track(side, event.getEntity());
     }
+
+    static boolean summonReason(CreatureSpawnEvent.SpawnReason reason) { return SUMMON_REASONS.contains(reason); }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void transform(EntityTransformEvent event) {
