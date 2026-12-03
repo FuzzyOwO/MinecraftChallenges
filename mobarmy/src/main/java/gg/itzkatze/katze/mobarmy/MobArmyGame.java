@@ -513,6 +513,9 @@ final class MobArmyGame {
             return;
         }
         if (side.pendingBaseline.remove(player.getUniqueId())) side.baselines.get(player.getUniqueId()).restore(player, false);
+        player.setFoodLevel(20);
+        player.setSaturation(20);
+        player.setExhaustion(0);
         player.setGameMode(match.phase == MobArmyMatch.Phase.CONFIGURATION || roof(player) ? GameMode.ADVENTURE : GameMode.SURVIVAL);
         enforcePositions(side);
         rememberPlayer(player);

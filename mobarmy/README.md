@@ -39,6 +39,7 @@ Collect an army, send it against your opponents, and finish their waves in the *
 ## Deaths and supplies
 
 - During combat, you **keep your items and XP**, then wait on the roof before returning.
+- Dying **refills your hunger**, so you return to your team fed.
 - Each of your deaths increases your roof wait by **30 seconds**: **30, 60, 90, 120 seconds**, and so on.
 - Your team's clock keeps running during roof waits and disconnects.
 - Before each new opponent, death penalties reset and your gear, supplies, backpack, and arena return to their state at the start of combat.
