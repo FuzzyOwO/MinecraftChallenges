@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
 public final class ClientModHint implements Listener {
 
     private static final long CHECK_DELAY_TICKS = 100;
-    private static final String DOWNLOAD_URL = "https://modrinth.com/mod/katzegamesmod/versions";
+    private static final String DOWNLOAD_URL = "https://github.com/ItzKatze/MinecraftChallenges/releases";
     @EventHandler
     public void onJoin(@NotNull PlayerJoinEvent event) {
         Player player = event.getPlayer();
