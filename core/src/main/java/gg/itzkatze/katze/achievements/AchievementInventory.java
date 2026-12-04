@@ -60,6 +60,14 @@ public final class AchievementInventory {
             if (type == Material.BUNDLE || type.name().endsWith("_BUNDLE")) bundles += item.getAmount();
             if (tool(type) && item.containsEnchantment(Enchantment.SILK_TOUCH)) service.record(player, Achievement.SILK_TOUCH_TOOL);
         }
+        int occupiedSlots = 0;
+
+        for (ItemStack item : player.getInventory().getStorageContents()) {
+            if (item != null && !item.isEmpty()) {
+                occupiedSlots++;
+            }
+        }
+        service.snapshot(player, Achievement.MY_INVENTORY_IS_FULL, occupiedSlots);
         service.snapshot(player, Achievement.BUNDLES, bundles);
         service.snapshot(player, Achievement.ALL_DYES, countDistinct(present, DYES));
         service.snapshot(player, Achievement.DIAMOND_ARMOR, countDistinct(present, DIAMOND_ARMOR));
