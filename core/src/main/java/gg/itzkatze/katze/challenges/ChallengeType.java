@@ -17,6 +17,7 @@ public enum ChallengeType {
     ITEM_RAIN(new GUIMaterial(Material.DROPPER)),
     BINGO(new GUIMaterial(Material.MAP)),
     MOB_ARMY(new GUIMaterial(Material.ZOMBIE_SPAWN_EGG)),
+    LUCKY_JUMP(new GUIMaterial(Material.SPONGE)),
     ;
 
     private final GUIMaterial material;

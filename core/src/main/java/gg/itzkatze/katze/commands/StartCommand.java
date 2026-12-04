@@ -24,8 +24,10 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class StartCommand extends KatzeCommand {
+    private boolean preparing;
 
     public StartCommand() {
         super(
@@ -40,20 +42,45 @@ public class StartCommand extends KatzeCommand {
 
     @Override
     public void executeCommand(@NotNull CommandCaller caller, String[] args) {
-        if (StartCountdown.isRunning()) {
+        if (preparing || StartCountdown.isRunning()) {
             caller.sendMessage(Component.translatable("katze.game.start.already_starting").color(KatzeColor.RED));
             return;
         }
-        if (!canStart(caller)) return;
-
-        SeedGenerator.prepare(() -> {
-            if (!canStart(caller)) return;
+        prepare(caller, () -> SeedGenerator.prepare(() -> {
+            if (!canStart(caller, true)) return;
             caller.sendMessage(Component.translatable("katze.game.start.countdown", TextArg.number("seconds", StartCountdown.SECONDS)).color(KatzeColor.LIME));
             StartCountdown.begin(() -> start(caller));
-        }, reason -> caller.sendMessage(Component.text(reason).color(KatzeColor.RED)));
+        }, reason -> caller.sendMessage(Component.text(reason).color(KatzeColor.RED))));
     }
 
-    private static boolean canStart(@NotNull CommandCaller caller) {
+    private void prepare(CommandCaller caller, Runnable proceed) {
+        if (!canStart(caller, false)) return;
+        var tasks = ChallengeManager.getActiveChallenges().stream().map(Challenge::prepareStart).toList();
+        var ready = CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new));
+        preparing = true;
+        if (!ready.isDone()) caller.sendMessage(Component.translatable("katze.game.start.preparing"));
+        ready.whenComplete((ignored, failure) -> {
+            Runnable continuation = () -> {
+                preparing = false;
+                if (failure != null) {
+                    KatzeGames.get().getLogger().warning("Challenge start preparation failed: " + failure);
+                    caller.sendMessage(Component.translatable("katze.game.start.failed").color(KatzeColor.RED));
+                    return;
+                }
+                for (var task : tasks) {
+                    Component error = task.join();
+                    if (error == null) continue;
+                    caller.sendMessage(error.color(KatzeColor.RED));
+                    return;
+                }
+                if (canStart(caller, true)) proceed.run();
+            };
+            if (Bukkit.isPrimaryThread()) continuation.run();
+            else Bukkit.getScheduler().runTask(KatzeGames.get(), continuation);
+        });
+    }
+
+    private static boolean canStart(@NotNull CommandCaller caller, boolean validateChallenges) {
         if (SessionPersistence.isRecoveryFailed()) {
             caller.sendMessage(Component.translatable("katze.game.start.recovery_failed").color(KatzeColor.RED));
             return false;
@@ -79,7 +106,7 @@ public class StartCommand extends KatzeCommand {
             caller.sendMessage(Component.translatable("katze.game.start.everyone_spectating").color(KatzeColor.RED));
             return false;
         }
-        for (Challenge challenge : ChallengeManager.getActiveChallenges()) {
+        if (validateChallenges) for (Challenge challenge : ChallengeManager.getActiveChallenges()) {
             Component error = challenge.getStartError();
             if (error != null) {
                 caller.sendMessage(error.color(KatzeColor.RED));
@@ -89,15 +116,13 @@ public class StartCommand extends KatzeCommand {
         return true;
     }
 
-    private static void start(@NotNull CommandCaller caller) {
-        if (!canStart(caller)) return;
-
-        SeedGenerator.prepare(() -> startPrepared(caller),
-                reason -> caller.sendMessage(Component.text(reason).color(KatzeColor.RED)));
+    private void start(@NotNull CommandCaller caller) {
+        prepare(caller, () -> SeedGenerator.prepare(() -> startPrepared(caller),
+                reason -> caller.sendMessage(Component.text(reason).color(KatzeColor.RED))));
     }
 
     private static void startPrepared(@NotNull CommandCaller caller) {
-        if (!canStart(caller)) return;
+        if (!canStart(caller, true)) return;
 
         GameLifecycleManager.startGame();
         if (!ChallengeManager.startActiveChallenges()) {

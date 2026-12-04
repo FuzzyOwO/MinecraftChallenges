@@ -12,6 +12,10 @@ public interface GameEntryPolicy {
     Admission prepare(UUID playerId, EntryReason reason);
     void admitted(UUID playerId, EntryReason reason);
     void left(UUID playerId, LeaveReason reason);
+    default void beforeLobby(UUID playerId, LeaveReason reason) {}
+    default void afterLobby(UUID playerId) {}
     List<Location> spectatorTargets();
+    default void beforeSpectate(UUID playerId, Location target) {}
+    default void afterSpectate(UUID playerId) {}
     record Admission(boolean allowed, Location destination, Component rejection) {}
 }

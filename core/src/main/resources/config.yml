@@ -28,8 +28,19 @@ bingo:
         url: ''
         timeout-seconds: 120
 
+luckyjump:
+    resource-pack:
+        url: ''
+        # One entry per uploaded Overpowered resource ZIP. Use the original archive filename as file.
+        # overpowered:
+        #   - file: 'LuckyBlockShade.zip'
+        #     url: 'https://example.com/resources/shade.zip'
+        overpowered: []
+        random-url: ''
+
 seed-generator:
     diameter: 10000
     max-attempts: 100
     timeout-seconds: 300
     tick-budget-millis: 8
+

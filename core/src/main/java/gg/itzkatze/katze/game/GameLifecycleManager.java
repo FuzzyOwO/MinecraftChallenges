@@ -25,6 +25,7 @@ import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
+import org.bukkit.Statistic;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -81,6 +82,7 @@ public class GameLifecycleManager implements Listener {
         if (player.getPlayer() == null) return;
 
         LobbyManager.createLobbyIfNeeded();
+        player.getPlayer().getActivePotionEffects().forEach(effect -> player.getPlayer().removePotionEffect(effect.getType()));
         player.getPlayer().setFoodLevel(20);
         player.getPlayer().setHealth(20);
         player.getPlayer().setSaturation(20);
@@ -115,6 +117,7 @@ public class GameLifecycleManager implements Listener {
                 SpectatorManager.enterSpectatorMode(player.getPlayer());
             } else {
                 player.getPlayer().setGameMode(GameMode.SURVIVAL);
+                player.getPlayer().setStatistic(Statistic.TIME_SINCE_REST, 0);
             }
             player.getPlayer().getInventory().clear();
             player.getPlayer().setHealth(20);
@@ -176,6 +179,10 @@ public class GameLifecycleManager implements Listener {
             for (KatzePlayer player : KatzePlayer.getOnlinePlayers()) {
                 Player bukkitPlayer = player.getPlayer();
                 if (shouldReturnToLobby(bukkitPlayer)) GameEntryService.get().enterLimbo(bukkitPlayer, LeaveReason.RESET);
+                if (shouldReturnToLobby(bukkitPlayer)) {
+                    onFailure.run();
+                    return;
+                }
             }
             GameEntryService.get().reset();
         }

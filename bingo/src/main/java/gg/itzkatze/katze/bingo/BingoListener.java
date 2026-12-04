@@ -1,5 +1,6 @@
 package gg.itzkatze.katze.bingo;
 
+import gg.itzkatze.katze.KatzeGames;
 import gg.itzkatze.katze.bingo.board.BingoObjective;
 import gg.itzkatze.katze.bingo.match.BingoMatchManager;
 import gg.itzkatze.katze.challenges.ChallengeManager;
@@ -10,9 +11,11 @@ import gg.itzkatze.katze.event.TimerStartEvent;
 import gg.itzkatze.katze.gui.KatzeGUI;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -29,7 +32,9 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerLocaleChangeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.inventory.ItemStack;
 
 public final class BingoListener implements Listener {
     private final BingoMatchManager matches;
@@ -91,4 +96,23 @@ public final class BingoListener implements Listener {
             if (attacker != null && matches.frozen(attacker)) event.setCancelled(true);
         }
     }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onGuideBookUse(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK && event.getAction() != Action.RIGHT_CLICK_AIR) return;
+        if (event.useItemInHand() != Event.Result.DENY) return;
+        ItemStack item = event.getItem();
+        if (item == null || !BingoGuideBook.isGuideBook(item)) return;
+        event.getPlayer().openBook(BingoGuideBook.create(event.getPlayer()));
+    }
+
+    @EventHandler
+    public void onLocaleChange(PlayerLocaleChangeEvent event) {
+        Player player = event.getPlayer();
+        later(() -> {
+            if (player.isOnline()) BingoGuideBook.refresh(player);
+        });
+    }
+
+    private void later(Runnable action) { KatzeGames.get().getServer().getScheduler().runTask(KatzeGames.get(), action); }
 }

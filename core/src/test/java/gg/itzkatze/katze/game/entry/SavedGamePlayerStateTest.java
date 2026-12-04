@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import org.bukkit.Location;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
+import org.bukkit.Statistic;
 import org.bukkit.GameMode;
 import java.util.HashMap;
 import java.util.Map;
@@ -46,7 +47,7 @@ class SavedGamePlayerStateTest {
                     case "getFoodLevel" -> 20;
                     case "getSaturation" -> 5f;
                     case "getExhaustion", "getExp" -> 0f;
-                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks" -> 0;
+                    case "getLevel", "getTotalExperience", "getFireTicks", "getFreezeTicks", "getStatistic" -> 0;
                     case "getRemainingAir" -> 300;
                     case "getGameMode" -> GameMode.SURVIVAL;
                     case "getLocation" -> new Location(world, 0, 80, 0);
@@ -121,6 +122,11 @@ class SavedGamePlayerStateTest {
         Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
                 (proxy, method, args) -> {
                     String name = method.getName();
+                    if (name.equals("setStatistic")) {
+                        assertEquals(Statistic.TIME_SINCE_REST, args[0]);
+                        values.put("timeSinceRest", args[1]);
+                        return null;
+                    }
                     if (name.startsWith("set")) { values.put(name, args[0]); return null; }
                     return switch (name) {
                         case "getInventory" -> inventory;
@@ -136,6 +142,10 @@ class SavedGamePlayerStateTest {
                         case "getTotalExperience" -> 80;
                         case "getFireTicks" -> 12;
                         case "getFreezeTicks" -> 8;
+                        case "getStatistic" -> {
+                            assertEquals(Statistic.TIME_SINCE_REST, args[0]);
+                            yield 14_000;
+                        }
                         case "getRemainingAir" -> 150;
                         case "getGameMode" -> GameMode.SURVIVAL;
                         case "getLocation" -> new Location(world, 1, 70, 2, 30, 10);
@@ -177,8 +187,29 @@ class SavedGamePlayerStateTest {
         assertEquals(150, values.get("setRemainingAir"));
         assertEquals(12, values.get("setFireTicks"));
         assertEquals(8, values.get("setFreezeTicks"));
+        assertEquals(14_000, values.get("timeSinceRest"));
         Location destination = (Location) values.get("destination");
         assertEquals(70d, destination.getY());
         assertEquals(30f, destination.getYaw());
+    }
+    @Test void deadSnapshotRetainsRecoverableInventoryAndExplicitMarker() {
+        SavedGamePlayerState state = new SavedGamePlayerState();
+        state.inventory = new ArrayList<>(Collections.nCopies(41, null));
+        state.cursor = new ArrayList<>(Collections.singletonList(null));
+        state.effects = List.of();
+        state.world = "minecraft:overworld";
+        state.gameMode = "SURVIVAL";
+        state.health = 0;
+        state.wasDead = true;
+        state.inventory.set(0, "AQID");
+        SavedGamePlayerState restored = new Gson().fromJson(new Gson().toJson(state), SavedGamePlayerState.class);
+        assertTrue(restored.wasDead());
+        assertDoesNotThrow(restored::validate);
+        assertEquals(12d, restored.healthForRestore(12d));
+        assertEquals("AQID", restored.inventory.get(0));
+        restored.inventory.set(0, null);
+        assertTrue(restored.takeGameplayItems().isEmpty());
+        restored.wasDead = false;
+        assertThrows(IllegalStateException.class, restored::validate);
     }
 }

@@ -196,7 +196,7 @@ final class MobArmyMenus {
         public void onClose(InventoryCloseEvent event, CloseReason reason) {game.dirty();}
 
         boolean accessible(Player player) {
-            return owns(player) && game.running() && !game.roof(player)
+            return owns(player) && game.running() && !game.preparing(player)
                     && game.challenge.settings.isEnabled(MobArmySettings.BACKPACK)
                     && (game.match.phase == MobArmyMatch.Phase.COLLECTION || game.match.phase == MobArmyMatch.Phase.CONFIGURATION || game.combat());
         }

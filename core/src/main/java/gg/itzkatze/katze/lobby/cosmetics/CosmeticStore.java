@@ -150,21 +150,21 @@ public final class CosmeticStore {
 
     public @NotNull List<Standing> top(@NotNull LeaderboardMetric metric, int limit) {
         return data.profiles().entrySet().stream()
-                .filter(entry -> metric.read(entry.getValue().cosmetics()) > 0)
+                .filter(entry -> metric.qualifies(entry.getValue()))
                 .sorted(boardOrder(metric))
                 .limit(Math.max(limit, 0))
-                .map(entry -> new Standing(displayName(entry), metric.read(entry.getValue().cosmetics())))
+                .map(entry -> new Standing(displayName(entry), metric.read(entry.getValue())))
                 .toList();
     }
 
     public @NotNull OptionalInt rank(@NotNull LeaderboardMetric metric, @NotNull UUID player) {
         PlayerProfile profile = data.find(player);
-        if (profile == null || metric.read(profile.cosmetics()) <= 0) return OptionalInt.empty();
+        if (profile == null || !metric.qualifies(profile)) return OptionalInt.empty();
 
         Map.Entry<UUID, PlayerProfile> own = Map.entry(player, profile);
         Comparator<Map.Entry<UUID, PlayerProfile>> order = boardOrder(metric);
         long ahead = data.profiles().entrySet().stream()
-                .filter(entry -> metric.read(entry.getValue().cosmetics()) > 0 && order.compare(entry, own) < 0)
+                .filter(entry -> metric.qualifies(entry.getValue()) && order.compare(entry, own) < 0)
                 .count();
         return OptionalInt.of((int) ahead + 1);
     }
@@ -257,7 +257,8 @@ public final class CosmeticStore {
     }
 
     private static @NotNull Comparator<Map.Entry<UUID, PlayerProfile>> boardOrder(@NotNull LeaderboardMetric metric) {
-        return Comparator.<Map.Entry<UUID, PlayerProfile>>comparingInt(entry -> metric.read(entry.getValue().cosmetics())).reversed()
+        return Comparator.<Map.Entry<UUID, PlayerProfile>>comparingInt(entry -> metric.read(entry.getValue())).reversed()
+                .thenComparing(Comparator.<Map.Entry<UUID, PlayerProfile>>comparingInt(e -> metric.tieBreak(e.getValue())).reversed())
                 .thenComparing(CosmeticStore::displayName, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(Map.Entry::getKey);
     }

@@ -22,6 +22,7 @@ import org.bukkit.GameMode;
 import org.bukkit.World;
 import gg.itzkatze.katze.game.GameWorldManager;
 import org.bukkit.Location;
+import org.bukkit.Statistic;
 
 public final class GameEntryService {
     private static final GameEntryService INSTANCE = new GameEntryService();
@@ -187,7 +188,10 @@ public final class GameEntryService {
         if (presence != null) presence.transition(playerId, presence.generation(playerId), GamePresence.State.LIMBO);
         if (KatzeGames.get() != null && KatzeGames.get().isEnabled()) SessionPersistence.saveNow();
         player.closeInventory();
-        lobbyTransition.accept(player);
+        GameEntryPolicy currentPolicy = policy;
+        if (currentPolicy != null) currentPolicy.beforeLobby(playerId, reason);
+        try { lobbyTransition.accept(player); }
+        finally { if (currentPolicy != null) currentPolicy.afterLobby(playerId); }
     }
     public void onQuit(Player player) {
         UUID playerId = player.getUniqueId();
@@ -339,6 +343,7 @@ public final class GameEntryService {
                 player.setFoodLevel(20);
                 player.setSaturation(20);
                 player.setFireTicks(0);
+                player.setStatistic(Statistic.TIME_SINCE_REST, 0);
             } else if (reason == EntryReason.REJOIN || reason == EntryReason.RESTORE) {
                 SavedGamePlayerState saved = savedStates.get(playerId);
                 if (saved == null) return EntryResult.DENIED;
@@ -381,7 +386,10 @@ public final class GameEntryService {
         }
         GamePresence expected = presence;
         long generation = expected.generation(id);
-        if (!player.teleport(target) || expected != presence || !requestedRound.equals(roundId)
+        if (policy != null) policy.beforeSpectate(id, target);
+        boolean teleported;
+        try { teleported = player.teleport(target); } finally { if (policy != null) policy.afterSpectate(id); }
+        if (!teleported || expected != presence || !requestedRound.equals(roundId)
                 || expected.generation(id) != generation) return EntryResult.DENIED;
         player.setGameMode(GameMode.SPECTATOR);
         if (!expected.transition(id, generation, GamePresence.State.VIEWING)) return EntryResult.DENIED;

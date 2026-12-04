@@ -4,7 +4,9 @@ import gg.itzkatze.katze.achievements.AchievementGameplayListener;
 import gg.itzkatze.katze.achievements.AchievementSampler;
 import gg.itzkatze.katze.achievements.AchievementService;
 import gg.itzkatze.katze.bossbar.BossbarManager;
+import gg.itzkatze.katze.challenges.Challenge;
 import gg.itzkatze.katze.challenges.ChallengeManager;
+import gg.itzkatze.katze.challenges.ChallengeRegistry;
 import gg.itzkatze.katze.chat.LevelChat;
 import gg.itzkatze.katze.chat.TeamChatManager;
 import gg.itzkatze.katze.commands.framework.CommandHandler;
@@ -51,11 +53,14 @@ import gg.itzkatze.katze.scoreboard.ScoreboardManager;
 import gg.itzkatze.katze.spectator.SpectatorChat;
 import gg.itzkatze.katze.spectator.SpectatorListener;
 import gg.itzkatze.katze.text.LanguageListener;
+import gg.itzkatze.katze.text.ItemLanguageListener;
 import gg.itzkatze.katze.text.Texts;
 import gg.itzkatze.katze.util.StructureScanner;
 import gg.itzkatze.katze.util.PlayerHeadProfiles;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.reflections.Reflections;
@@ -120,6 +125,7 @@ public final class KatzeGames extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new CommandVisibilityListener(), this);
         getServer().getPluginManager().registerEvents(new GUIListener(), this);
         getServer().getPluginManager().registerEvents(new LanguageListener(), this);
+        getServer().getPluginManager().registerEvents(new ItemLanguageListener(), this);
         getServer().getPluginManager().registerEvents(new SignInput(), this);
         BossbarManager.runTask();
         ScoreboardManager.startUpdater();
@@ -145,6 +151,7 @@ public final class KatzeGames extends JavaPlugin {
         new PlaytimeXp(afk).start();
 
         GameWorldManager.loadSavedWorlds();
+        ChallengeRegistry.getAllChallenges().forEach(Challenge::prepareAssets);
         SessionPersistence.restore();
         GameWorldManager.initialize();
         ReplayService.get().recoverWorlds();
@@ -193,9 +200,26 @@ public final class KatzeGames extends JavaPlugin {
         } catch (IOException e) {
             throw new RuntimeException("Failed to save settings to file", e);
         }
-        getConfig().set("first-startup", false);
-        saveConfig();
+        finishFirstStartup();
         Texts.unload();
+    }
+
+    private void finishFirstStartup() {
+        if (!getConfig().getBoolean("first-startup", true)) return;
+        File file = new File(getDataDirectory(), "config.yml");
+        try {
+            completeFirstStartupConfig(file);
+        } catch (IOException | InvalidConfigurationException exception) {
+            logger.warn("Could not update first-startup in config.yml.", exception);
+        }
+    }
+
+    static void completeFirstStartupConfig(File file) throws IOException, InvalidConfigurationException {
+        YamlConfiguration current = new YamlConfiguration();
+        current.load(file);
+        if (!current.getBoolean("first-startup", true)) return;
+        current.set("first-startup", false);
+        current.save(file);
     }
 
     public @NotNull File getDataDirectory() {

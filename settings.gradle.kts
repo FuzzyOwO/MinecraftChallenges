@@ -29,3 +29,4 @@ val intellijSync = providers.systemProperty("idea.sync.active").orNull == "true"
 if (clientmodRequested || intellijSync || providers.gradleProperty("includeClientmod").orNull == "true") {
     include(":clientmod")
 }
+include(":luckyjump")

@@ -17,9 +17,11 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.TNTPrimed;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
@@ -56,6 +58,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerLocaleChangeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -67,9 +70,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 final class MobArmyListener implements Listener {
+
+    private static final Set<CreatureSpawnEvent.SpawnReason> SUMMON_REASONS = Set.of(CreatureSpawnEvent.SpawnReason.SPAWNER_EGG,
+            CreatureSpawnEvent.SpawnReason.DISPENSE_EGG, CreatureSpawnEvent.SpawnReason.BUILD_IRONGOLEM,
+            CreatureSpawnEvent.SpawnReason.BUILD_COPPERGOLEM, CreatureSpawnEvent.SpawnReason.BUILD_SNOWMAN,
+            CreatureSpawnEvent.SpawnReason.BUILD_WITHER, CreatureSpawnEvent.SpawnReason.BREEDING, CreatureSpawnEvent.SpawnReason.BUCKET);
 
     private final MobArmyGame game;
     private final Map<UUID, MobArmyMatch.CapturedMob> lethal = new HashMap<>();
@@ -193,12 +202,29 @@ final class MobArmyListener implements Listener {
             event.setCancelled(true);
             return;
         }
+        MobArmyMatch.Side side = game.match.sides.get(index);
+        boolean friendlyGolem = false;
         if (event.getEntity() instanceof IronGolem golem && !MobCapture.hostileGolem(golem)) {
             golem.setPlayerCreated(true);
+            friendlyGolem = true;
+        }
+        if (summonReason(event.getSpawnReason())) {
+            if (game.summon(side, event.getEntity())) return;
+            event.setCancelled(true);
+            EntityType type = event.getEntity().getType();
+            if (game.match.notifySummon(side, type.name())) {
+                MobArmyGame.online(side, player -> {
+                    player.sendMessage(Component.translatable("katze.mobarmy.summon.limit",
+                            TextArg.number("amount", MobArmyMatch.SUMMON_LIMIT), TextArg.text("mob", type.name().toLowerCase(Locale.ROOT))));
+                    player.sendMessage(Component.translatable("katze.mobarmy.summon.blocked"));
+                });
+            }
             return;
         }
-        game.track(game.match.sides.get(index), event.getEntity());
+        if (!friendlyGolem) game.track(side, event.getEntity());
     }
+
+    static boolean summonReason(CreatureSpawnEvent.SpawnReason reason) { return SUMMON_REASONS.contains(reason); }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void transform(EntityTransformEvent event) {
@@ -345,6 +371,23 @@ final class MobArmyListener implements Listener {
         if (game.blocked(event.getPlayer())) event.setCancelled(true);
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void openGuideBook(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK && event.getAction() != Action.RIGHT_CLICK_AIR) return;
+        if (event.useItemInHand() != Event.Result.DENY) return;
+        ItemStack item = event.getItem();
+        if (item == null || !MobArmyGuideBook.isGuideBook(item)) return;
+        event.getPlayer().openBook(MobArmyGuideBook.create(event.getPlayer()));
+    }
+
+    @EventHandler
+    public void refreshGuideBook(PlayerLocaleChangeEvent event) {
+        Player player = event.getPlayer();
+        later(() -> {
+            if (player.isOnline()) MobArmyGuideBook.refresh(player);
+        });
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void interactEntity(PlayerInteractEntityEvent event) {
         if (waiting(event.getPlayer())) return;
@@ -385,7 +428,7 @@ final class MobArmyListener implements Listener {
         if (event.getInventory().getHolder() instanceof MobArmyMenus.Backpack backpack) {
             if (!backpack.accessible(player)) event.setCancelled(true);
             else game.dirty();
-        } else if (game.protectedPhase() && game.roof(player)) event.setCancelled(true);
+        } else if (game.preparing(player)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -394,7 +437,7 @@ final class MobArmyListener implements Listener {
         if (event.getInventory().getHolder() instanceof MobArmyMenus.Backpack backpack) {
             if (!backpack.accessible(player)) event.setCancelled(true);
             else game.dirty();
-        } else if (game.protectedPhase() && game.roof(player)) event.setCancelled(true);
+        } else if (game.preparing(player)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -469,7 +512,26 @@ final class MobArmyListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void change(EntityChangeBlockEvent event) {if (game.arena.owns(event.getBlock().getWorld())) event.setCancelled(true);}
+    public void change(EntityChangeBlockEvent event) {
+        if (!game.arena.owns(event.getBlock().getWorld())) return;
+        if (!(event.getEntity() instanceof Player player) || !isCake(event.getBlock())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!game.combat()) return;
+        var side = game.side(player.getUniqueId());
+        if (side == null || game.blocked(player)) {
+            event.setCancelled(true);
+            return;
+        }
+        game.arena.remember(side, event.getBlock(), false);
+        game.dirty();
+    }
+
+    private static boolean isCake(Block block) {
+        Material type = block.getType();
+        return type == Material.CAKE || type.name().endsWith("CANDLE_CAKE");
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void burn(BlockBurnEvent event) {if (game.arena.owns(event.getBlock().getWorld())) event.setCancelled(true);}

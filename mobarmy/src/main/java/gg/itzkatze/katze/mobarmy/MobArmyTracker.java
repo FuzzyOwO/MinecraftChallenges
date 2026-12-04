@@ -14,8 +14,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.CompassMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 final class MobArmyTracker {
     private static final NamespacedKey KEY = new NamespacedKey("katzegames", "mobarmy_tracker");
@@ -25,12 +27,14 @@ final class MobArmyTracker {
 
     static boolean available(MobArmyMatch.Side side) {
         if (side == null || side.finished || side.preparing) return false;
-        int remaining = side.queue.size() + side.live.size();
+        int remaining = side.queue.size() + side.live.size() + side.summons.size();
         return remaining > 0 && remaining <= 5;
     }
 
     LivingEntity nearest(Player player, MobArmyMatch.Side side) {
-        return nearest(player.getLocation(), side.live.keySet().stream().map(Bukkit::getEntity)
+        List<UUID> targets = new ArrayList<>(side.live.keySet());
+        targets.addAll(side.summons.keySet());
+        return nearest(player.getLocation(), targets.stream().map(Bukkit::getEntity)
                 .filter(entity -> entity instanceof LivingEntity).map(entity -> (LivingEntity) entity).toList());
     }
 

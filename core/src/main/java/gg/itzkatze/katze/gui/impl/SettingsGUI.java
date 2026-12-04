@@ -1,6 +1,7 @@
 package gg.itzkatze.katze.gui.impl;
 
 import java.util.Comparator;
+import java.util.Collection;
 
 import gg.itzkatze.katze.text.TextArg;
 
@@ -26,20 +27,21 @@ import java.util.List;
 public class SettingsGUI extends SettingsMenu {
 
     public SettingsGUI() {
-        super(Component.translatable("katze.settings.gui.title"), 27);
+        super(Component.translatable("katze.settings.gui.title"), 36);
+    }
+
+    static List<Challenge> visibleChallenges(Collection<Challenge> challenges) {
+        return challenges.stream().sorted(Comparator.comparing(challenge -> challenge.getType().ordinal())).limit(14).toList();
     }
 
     @Override
     public void setItems(KatzePlayer player) {
         fill(ItemStackCreator.fillerItem());
 
-        List<Challenge> challenges = new ArrayList<>(ChallengeRegistry.getAllChallenges());
-        challenges.sort(Comparator.comparing(challenge -> challenge.getType().ordinal()));
+        List<Challenge> challenges = visibleChallenges(ChallengeRegistry.getAllChallenges());
         int slot = 0;
 
         for (Challenge challenge : challenges) {
-            if (slot >= 7) break;
-
             set(new GUIClickableItem(contentSlot(slot)) {
                 @Override
                 public void run(InventoryClickEvent event, KatzePlayer player) {
