@@ -65,6 +65,7 @@ final class MobArmyGame {
     final MobArmyArena arena = new MobArmyArena();
     final MobArmyAudience audience = new MobArmyAudience();
     final MobArmyTracker tracker = new MobArmyTracker(this);
+    final MobArmyScoreboard scoreboard = new MobArmyScoreboard(this);
     final Map<String, MobArmyMenus.Backpack> backpacks = new HashMap<>();
     final MobCapCounter cap = new MobCapCounter();
     private MobLimitTable limits = MobLimitTable.EMPTY;
@@ -581,8 +582,7 @@ final class MobArmyGame {
     }
 
     boolean canWatch(Player player) {
-        var side = side(player.getUniqueId());
-        return combat() && (side == null || side.finished) && SpectatorManager.isSpectator(player.getUniqueId());
+        return scoreboard.applicable(player.getUniqueId());
     }
 
     List<Player> watchTargets() {
