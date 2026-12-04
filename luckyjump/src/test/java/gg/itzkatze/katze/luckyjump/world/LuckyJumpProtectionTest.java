@@ -78,5 +78,25 @@ class LuckyJumpProtectionTest {
         assertFalse(special.mayBreak(block));
     }
 
+    @Test
+    void fireCellsCanBeBrokenWhileTheRestOfTheCourseCannot() {
+        World world = proxy(World.class, (p, m, a) -> m.getName().equals("getUID") ? UUID.randomUUID() : null);
+        Block courseBlock = proxy(Block.class, (p, m, a) -> switch (m.getName()) {
+            case "getWorld" -> world;
+            case "getX", "getY", "getZ" -> 0;
+            case "getType" -> Material.STONE;
+            default -> null;
+        });
+        Block fire = proxy(Block.class, (p, m, a) -> switch (m.getName()) {
+            case "getWorld" -> world;
+            case "getX", "getY", "getZ" -> 0;
+            case "getType" -> Material.FIRE;
+            default -> null;
+        });
+        BlockMutationTracker tracker = new BlockMutationTracker(b -> true, b -> false);
+        assertFalse(tracker.mayBreak(courseBlock));
+        assertTrue(tracker.mayBreak(fire));
+    }
+
 }
 
