@@ -16,6 +16,7 @@ import org.bukkit.entity.AnimalTamer;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Tameable;
@@ -162,6 +163,7 @@ public final class AchievementGameplayListener implements Listener {
         Player player = event.getEntity();
         if (!service.forceBattleEligible(player)) return;
         service.add(player, Achievement.ROUND_DEATHS, 1);
+        service.record(player, Achievement.DIE_MOB_ARMY);
         if (player.getLastDamageCause() != null) service.distinct(player, Achievement.FIVE_DEATH_CAUSES, player.getLastDamageCause().getCause().name());
         service.snapshot(player, Achievement.MINING_FATIGUE, 0);
         sampler.invalidate(player.getUniqueId());
@@ -175,6 +177,12 @@ public final class AchievementGameplayListener implements Listener {
         if (killer == null) return;
         service.distinct(killer, Achievement.MOB_TYPES, event.getEntityType().getKey().toString());
         if (event.getEntity() instanceof Villager villager && !villager.isAdult()) service.record(killer, Achievement.KILL_BABY_VILLAGER);
+        if (event.getEntityType() == EntityType.WOLF) {
+            service.record(killer, Achievement.KILL_WOLF);
+        }
+        if (event.getEntityType() == EntityType.AXOLOTL) {
+            service.record(killer, Achievement.KILL_AXOLOTL);
+        }
     }
 
     private Player owner(Entity entity) {

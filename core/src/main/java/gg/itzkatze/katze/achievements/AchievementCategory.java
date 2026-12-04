@@ -16,6 +16,7 @@ public enum AchievementCategory {
     RANDOMIZER(Material.SNIFFER_EGG, ChallengeType.RANDOMIZER),
     ITEM_RAIN(Material.DROPPER, ChallengeType.ITEM_RAIN),
     BINGO(Material.MAP, ChallengeType.BINGO),
+    MOB_ARMY(Material.ZOMBIE_SPAWN_EGG, ChallengeType.MOB_ARMY),
     LOBBY(Material.FEATHER, null);
 
     private final Material icon;

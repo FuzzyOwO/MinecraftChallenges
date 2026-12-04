@@ -301,19 +301,33 @@ public final class AchievementService {
     public void naturalEnd(ChallengeType challenge, Set<UUID> winners, Set<UUID> teamWinners) {
         if (round == null || !round.initialChallenges().contains(challenge)) return;
         if (!round.end(challenge)) return;
-        if (Achievement.VEGAN_ROUND.category().getChallenge() == challenge) round.players().forEach((id, state) -> {
-            if (state.vegan()) progress(id, state.name(), Achievement.VEGAN_ROUND, 1);
-        });
+
+        if (Achievement.VEGAN_ROUND.category().getChallenge() == challenge) {
+            round.players().forEach((id, state) -> {
+                if (state.vegan()) {
+                    progress(id, state.name(), Achievement.VEGAN_ROUND, 1);
+                }
+            });
+        }
+
         Map<UUID, AchievementRound.Participant> players = round.players();
+
         winners.forEach(id -> {
-            if (Achievement.WIN_GAME.category().getChallenge() != challenge) return;
             AchievementRound.Participant state = round.player(id);
-            progress(id, state.name(), Achievement.WIN_GAME, 1);
+            if (Achievement.WIN_GAME_MOB_ARMY.category().getChallenge() == challenge) {
+                progress(id, state.name(), Achievement.WIN_GAME_MOB_ARMY, 1);
+            }
+
             if (challenge != ChallengeType.FORCE_BATTLE) return;
-            if (round.initialChallenges().contains(challenge) && state.fullRound() && !state.usedJoker()) {
+            if (state.fullRound() && !state.usedJoker()) {
                 progress(id, state.name(), Achievement.WIN_WITHOUT_JOKERS, 1);
             }
-            long lower = players.values().stream().filter(other -> other.value(Achievement.INDIVIDUAL_POINTS) < state.value(Achievement.INDIVIDUAL_POINTS)).count();
+
+            long lower = players.values().stream()
+                    .filter(other -> other.value(Achievement.INDIVIDUAL_POINTS)
+                            < state.value(Achievement.INDIVIDUAL_POINTS))
+                    .count();
+
             if (teamWinners.contains(id) && players.size() >= 4 && lower < 3) {
                 progress(id, state.name(), Achievement.LOW_SCORE_WINNER, 1);
             }
