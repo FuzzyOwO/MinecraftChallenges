@@ -26,4 +26,13 @@ class MobCapCounterTest {
         counter.reset();
         assertEquals(1, counter.recordKill("team-a", "ZOMBIE"));
     }
+
+    @Test void countReportsRecordedKillsAndZeroForUnknown() {
+        var counter = new MobCapCounter();
+        counter.recordKill("team-a", "ZOMBIE");
+        counter.recordKill("team-a", "ZOMBIE");
+        assertEquals(2, counter.count("team-a", "ZOMBIE"));
+        assertEquals(0, counter.count("team-a", "CREEPER"));
+        assertEquals(0, counter.count("team-b", "ZOMBIE"));
+    }
 }

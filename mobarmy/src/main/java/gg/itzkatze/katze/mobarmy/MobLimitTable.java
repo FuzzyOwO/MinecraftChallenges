@@ -93,6 +93,8 @@ final class MobLimitTable {
 
     int cap(EntityType type) {return caps.getOrDefault(type, UNLIMITED);}
 
+    Map<EntityType, Integer> entries() {return Map.copyOf(caps);}
+
     int size() {return caps.size();}
 
 }

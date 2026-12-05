@@ -425,7 +425,7 @@ final class MobArmyListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void inventory(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        if (event.getInventory().getHolder() instanceof MobArmyMenus.Backpack backpack) {
+        if (event.getInventory().getHolder() instanceof BackpackGUI backpack) {
             if (!backpack.accessible(player)) event.setCancelled(true);
             else game.dirty();
         } else if (game.preparing(player)) event.setCancelled(true);
@@ -434,7 +434,7 @@ final class MobArmyListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void drag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        if (event.getInventory().getHolder() instanceof MobArmyMenus.Backpack backpack) {
+        if (event.getInventory().getHolder() instanceof BackpackGUI backpack) {
             if (!backpack.accessible(player)) event.setCancelled(true);
             else game.dirty();
         } else if (game.preparing(player)) event.setCancelled(true);
@@ -442,7 +442,7 @@ final class MobArmyListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void hopper(InventoryMoveItemEvent event) {
-        if (event.getSource().getHolder() instanceof MobArmyMenus.Backpack || event.getDestination().getHolder() instanceof MobArmyMenus.Backpack)
+        if (event.getSource().getHolder() instanceof BackpackGUI || event.getDestination().getHolder() instanceof BackpackGUI)
             event.setCancelled(true);
     }
 

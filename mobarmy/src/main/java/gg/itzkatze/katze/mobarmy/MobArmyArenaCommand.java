@@ -5,6 +5,7 @@ import gg.itzkatze.katze.commands.framework.CommandCaller;
 import gg.itzkatze.katze.commands.framework.KatzeCommand;
 import gg.itzkatze.katze.player.KatzePlayer;
 import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
 import org.bukkit.permissions.PermissionDefault;
 
 import java.util.List;
@@ -30,6 +31,6 @@ final class MobArmyArenaCommand extends KatzeCommand {
 
     @Override protected List<String> tabComplete(CommandCaller caller, String[] args) {
         if (tracking || !(caller instanceof KatzePlayer wrapper) || wrapper.getPlayer() == null || !game.canWatch(wrapper.getPlayer())) return List.of();
-        return args.length == 1 ? game.watchTargets().stream().map(player -> player.getName()).toList() : List.of();
+        return args.length == 1 ? game.watchTargets().stream().map(Player::getName).toList() : List.of();
     }
 }

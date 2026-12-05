@@ -66,5 +66,6 @@ Collect an army, send it against your opponents, and finish their waves in the *
 | `/tracker`                | Get a compass pointing to a remaining mob when five or fewer remain. |
 | `/watch <player>`         | Watch a remaining team after yours has finished.                     |
 | `/waves details <player>` | Browse that team's collected army after the round.                   |
+| `/info`                   | See every mob cap and how many your team already collected.          |
 
 [Back to KatzeGames](../README.md)

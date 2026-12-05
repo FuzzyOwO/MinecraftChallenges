@@ -98,7 +98,7 @@ public final class MobArmy implements Challenge {
     public ChallengeSettingsManager getSettingsManager() {return settings;}
 
     @Override
-    public KatzeGUI getSettingsGUI() {return new MobArmyMenus.Settings(this);}
+    public KatzeGUI getSettingsGUI() {return new MobArmySettingsGUI(this);}
 
     @Override
     public TimerSpec getTimerSpec() {
