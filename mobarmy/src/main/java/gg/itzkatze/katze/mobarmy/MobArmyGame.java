@@ -41,6 +41,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -65,7 +66,8 @@ final class MobArmyGame {
     final MobArmyArena arena = new MobArmyArena();
     final MobArmyAudience audience = new MobArmyAudience();
     final MobArmyTracker tracker = new MobArmyTracker(this);
-    final Map<String, MobArmyMenus.Backpack> backpacks = new HashMap<>();
+    final MobArmyScoreboard scoreboard = new MobArmyScoreboard(this);
+    final Map<String, BackpackGUI> backpacks = new HashMap<>();
     final MobCapCounter cap = new MobCapCounter();
     private MobLimitTable limits = MobLimitTable.EMPTY;
     MobArmyMatch match;
@@ -106,8 +108,9 @@ final class MobArmyGame {
 
     void installLimits() {
         File file = limitsFile();
-        if (!file.exists()) {KatzeGames.get().saveResource(LIMITS, false); return;}
-        mergeLimits(file);
+        if (!file.exists()) KatzeGames.get().saveResource(LIMITS, false);
+        else mergeLimits(file);
+        reloadLimits();
     }
 
     private static void mergeLimits(File file) {
@@ -138,9 +141,13 @@ final class MobArmyGame {
 
     int mobCap(EntityType type) {return limit(limits, challenge.settings.isEnabled(MobArmySettings.MOB_LIMIT), type);}
 
-    private void reloadLimits() {
-        MobLimitTable loaded = MobLimitTable.read(limitsFile().toPath());
-        if (loaded != null) limits = loaded;
+    MobLimitTable limits() {return limits;}
+
+    private void reloadLimits() {limits = reload(limits, limitsFile().toPath());}
+
+    static MobLimitTable reload(MobLimitTable current, Path file) {
+        MobLimitTable loaded = MobLimitTable.read(file);
+        return loaded == null ? current : loaded;
     }
 
     void disable() {
@@ -273,7 +280,7 @@ final class MobArmyGame {
                         player.setGameMode(GameMode.ADVENTURE);
                     }
             );
-            online(side, player -> new MobArmyMenus.Waves(this, side).open(KatzePlayer.adapt(player)));
+            online(side, player -> new WavesGUI(this, side).open(KatzePlayer.adapt(player)));
         }
         KatzeGames.getTimer().start();
         audience.refresh(match);
@@ -581,8 +588,7 @@ final class MobArmyGame {
     }
 
     boolean canWatch(Player player) {
-        var side = side(player.getUniqueId());
-        return combat() && (side == null || side.finished) && SpectatorManager.isSpectator(player.getUniqueId());
+        return scoreboard.applicable(player.getUniqueId());
     }
 
     List<Player> watchTargets() {
@@ -660,10 +666,10 @@ final class MobArmyGame {
         }
     }
 
-    MobArmyMenus.Backpack backpack(MobArmyMatch.Side side) {
+    BackpackGUI backpack(MobArmyMatch.Side side) {
         return backpacks.computeIfAbsent(
                 side.id, key -> {
-                    var gui = new MobArmyMenus.Backpack(this, side);
+                    var gui = new BackpackGUI(this, side);
                     if (!side.backpack.isEmpty()) gui.getInventory().setContents(PlayerLoadout.decode(side.backpack));
                     return gui;
                 }
@@ -673,7 +679,7 @@ final class MobArmyGame {
     void refresh(MobArmyMatch.Side side) {
         online(
                 side, player -> {
-                    if (player.getOpenInventory().getTopInventory().getHolder() instanceof MobArmyMenus.Menu menu && menu.side == side) {
+                    if (player.getOpenInventory().getTopInventory().getHolder() instanceof MobArmyMenu menu && menu.side == side) {
                         menu.setItems(KatzePlayer.adapt(player));
                         menu.updateInventory(KatzePlayer.adapt(player));
                     }
@@ -685,7 +691,7 @@ final class MobArmyGame {
 
     void closeMenus() {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (player.getOpenInventory().getTopInventory().getHolder() instanceof MobArmyMenus.Menu) player.closeInventory();
+            if (player.getOpenInventory().getTopInventory().getHolder() instanceof MobArmyMenu) player.closeInventory();
         }
     }
 

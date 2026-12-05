@@ -11,6 +11,7 @@ import gg.itzkatze.katze.game.GameTimer;
 import gg.itzkatze.katze.game.entry.GameEntryPolicy;
 import gg.itzkatze.katze.gui.KatzeGUI;
 import gg.itzkatze.katze.player.KatzePlayer;
+import gg.itzkatze.katze.scoreboard.ScoreboardContent;
 import gg.itzkatze.katze.text.TextArg;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.Listener;
@@ -19,6 +20,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
@@ -96,7 +98,7 @@ public final class MobArmy implements Challenge {
     public ChallengeSettingsManager getSettingsManager() {return settings;}
 
     @Override
-    public KatzeGUI getSettingsGUI() {return new MobArmyMenus.Settings(this);}
+    public KatzeGUI getSettingsGUI() {return new MobArmySettingsGUI(this);}
 
     @Override
     public TimerSpec getTimerSpec() {
@@ -149,6 +151,12 @@ public final class MobArmy implements Challenge {
 
     @Override
     public int getActionbarPriority() {return 250;}
+
+    @Override
+    public @Nullable ScoreboardContent getScoreboardContent() {return game.scoreboard;}
+
+    @Override
+    public boolean showScoreboard(@NotNull KatzePlayer player) {return game.scoreboard.applicable(player.getUuid());}
 
     @Override
     public @NonNull List<Component> getSpectatorInfo(KatzePlayer target) {

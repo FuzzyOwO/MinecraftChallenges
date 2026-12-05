@@ -36,7 +36,7 @@ Collect an army, send it against your opponents, and finish their waves in the *
 - Summon **up to 10 of each mob type per wave** with spawn eggs, builds, breeding, or buckets.
 - A wave only ends once your own summons are gone, so **kill them before the next wave starts**.
 - Use `/tracker` when **five or fewer mobs remain**, including mobs still waiting to spawn and your own summons.
-- **Fastest total time wins; tied times share the win.** Finished teams can watch the remaining teams.
+- **Fastest total time wins; tied times share the win.** Finished teams can watch the remaining teams. Spectators see a sidebar with the mobs the watched team still has to defeat in its current wave, biggest groups first.
 
 ## Deaths and supplies
 
@@ -66,5 +66,6 @@ Collect an army, send it against your opponents, and finish their waves in the *
 | `/tracker`                | Get a compass pointing to a remaining mob when five or fewer remain. |
 | `/watch <player>`         | Watch a remaining team after yours has finished.                     |
 | `/waves details <player>` | Browse that team's collected army after the round.                   |
+| `/info`                   | See every mob cap and how many your team already collected.          |
 
 [Back to KatzeGames](../README.md)

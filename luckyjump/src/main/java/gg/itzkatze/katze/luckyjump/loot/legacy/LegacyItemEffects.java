@@ -10,6 +10,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -68,28 +69,34 @@ public final class LegacyItemEffects implements Listener {
     private static final Pattern SELF_EFFECT = Pattern.compile("lppcondition lppeffect @p\\[r=0] (\\S+) (\\d+) (\\d+) (true|false)");
     private static final Pattern AREA_EFFECT = Pattern.compile("effect @e\\[r=(\\d+)] (clear|(\\S+) (\\d+) (\\d+))");
     private static final Pattern AREA_KILL = Pattern.compile("kill @e\\[r=(\\d+)]");
-    private static final Pattern LIGHTNING = Pattern.compile("c-1-summon LightningBolt(?: (~-?\\d*) (~-?\\d*) (~-?\\d*))?");
-    private static final Pattern PLACEMENT = Pattern.compile("c-1-setblock (~-?\\d*) (~-?\\d*) (~-?\\d*) (glass|water|lava)");
+    private static final Pattern LIGHTNING = Pattern.compile("c-([\\d.]+)-summon LightningBolt(?: (~-?\\d*) (~-?\\d*) (~-?\\d*))?");
+    private static final Pattern SUMMON = Pattern.compile("c-([\\d.]+)-summon ([A-Za-z][A-Za-z0-9_.]*)(?: (~-?\\d*) (~-?\\d*) (~-?\\d*))?(?: \\{.*)?");
+    private static final Pattern PLACEMENT = Pattern.compile("c-([\\d.]+)-setblock (~-?\\d*) (~-?\\d*) (~-?\\d*) ([A-Za-z0-9_.:-]+)(?: (\\d+))?");
+    private static final Pattern KILL = Pattern.compile("c-([\\d.]+)-kill @e\\[r=(\\d+)]");
     private static final Pattern FIREBALL = Pattern.compile("e-Fireball-1-\\{ExplosionPower:(\\d+),.*}");
+    private static final Map<String, String> ENTITY_ALIASES = Map.of("primed_tnt", "tnt");
 
     public record Definitions(Map<String, List<Effect>> inventory, Map<String, List<Effect>> armor,
                               Map<String, List<Effect>> hit, Map<String, List<Effect>> food,
+                              Map<String, List<Effect>> pulses, Map<String, List<Effect>> taps,
                               Map<String, List<CommandEffect>> held, Map<String, List<CommandEffect>> worn,
                               Map<String, List<CommandEffect>> clicked, Map<String, List<Impact>> projectiles,
                               List<String> diagnostics, String fingerprint) {
-        public static final Definitions EMPTY =
-                new Definitions(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), "");
+        public static final Definitions EMPTY = new Definitions(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(), Map.of(), Map.of(), Map.of(), List.of(), "");
 
         Definitions scoped(String namespace) {
             if (namespace.equals("katzegames")) return this;
             return new Definitions(scope(inventory, namespace), scope(armor, namespace), scope(hit, namespace), scope(food, namespace),
-                    scope(held, namespace), scope(worn, namespace), scope(clicked, namespace), scope(projectiles, namespace), diagnostics, fingerprint);
+                    scope(pulses, namespace), scope(taps, namespace), scope(held, namespace), scope(worn, namespace),
+                    scope(clicked, namespace), scope(projectiles, namespace), diagnostics, fingerprint);
         }
 
         public static Definitions combine(List<Definitions> definitions) {
             return new Definitions(merge(definitions, Definitions::inventory), merge(definitions, Definitions::armor),
-                    merge(definitions, Definitions::hit), merge(definitions, Definitions::food), merge(definitions, Definitions::held),
-                    merge(definitions, Definitions::worn), merge(definitions, Definitions::clicked), merge(definitions, Definitions::projectiles),
+                    merge(definitions, Definitions::hit), merge(definitions, Definitions::food), merge(definitions, Definitions::pulses),
+                    merge(definitions, Definitions::taps), merge(definitions, Definitions::held), merge(definitions, Definitions::worn),
+                    merge(definitions, Definitions::clicked), merge(definitions, Definitions::projectiles),
                     List.of(), "");
         }
 
@@ -110,9 +117,9 @@ public final class LegacyItemEffects implements Listener {
 
     public record CommandEffect(Effect effect, int radius, double chance, boolean kill) {}
 
-    public record Impact(Kind kind, int x, int y, int z, int power, Material material) {}
+    public record Impact(Kind kind, int x, int y, int z, int power, Material material, String entity, double chance) {}
 
-    public enum Kind {LIGHTNING, BLOCK, FIREBALL, TELEPORT, DEATH}
+    public enum Kind {LIGHTNING, BLOCK, FIREBALL, TELEPORT, DEATH, SUMMON}
 
     private enum Timed {FLIGHT, REACH, STEP, SOLID, REVIVAL, VULNERABILITY, DROWNING, RECOIL}
 
@@ -180,11 +187,13 @@ public final class LegacyItemEffects implements Listener {
         var armor = reader.effects("wearing_armour");
         var hit = reader.effects("hitting_entity_to_entity");
         var food = reader.food();
+        var pulses = reader.effects("held");
+        var taps = reader.effects("right_click");
         var held = reader.commands("command_held");
         var worn = reader.commands("command_wearing_armour");
         var clicked = reader.commands("command_right_click");
         var projectiles = reader.projectiles();
-        return new Definitions(inventory, armor, hit, food, held, worn, clicked, projectiles,
+        return new Definitions(inventory, armor, hit, food, pulses, taps, held, worn, clicked, projectiles,
                 List.copyOf(reader.notes), reader.files == 0 ? "" : HexFormat.of().formatHex(reader.digest.digest()));
     }
 
@@ -275,7 +284,7 @@ public final class LegacyItemEffects implements Listener {
                 var impacts = new LinkedHashSet<Impact>();
                 // The legacy teleport uses an invisible marker entity and then teleports to it.
                 if (row[8].contains("tp @p @e[name=somewhere]") && row[8].contains("summon Endermite")) {
-                    impacts.add(new Impact(Kind.TELEPORT, 0, 0, 0, 0, null));
+                    impacts.add(new Impact(Kind.TELEPORT, 0, 0, 0, 0, null, null, 1));
                 } else for (String part : row[8].split("%%%%%")) {
                     try {
                         Impact impact = impact(part.strip());
@@ -314,13 +323,43 @@ public final class LegacyItemEffects implements Listener {
 
     private static Impact impact(String value) {
         var lightning = LIGHTNING.matcher(value);
-        if (lightning.matches()) return new Impact(Kind.LIGHTNING, offset(lightning.group(1)), offset(lightning.group(2)), offset(lightning.group(3)), 0, null);
+        if (lightning.matches()) return new Impact(Kind.LIGHTNING, offset(lightning.group(2)), offset(lightning.group(3)), offset(lightning.group(4)), 0, null, null, chance(lightning.group(1)));
+        var summon = SUMMON.matcher(value);
+        if (summon.matches()) {
+            String entity = entity(summon.group(2));
+            if (entity == null) return null;
+            return new Impact(Kind.SUMMON, offset(summon.group(3)), offset(summon.group(4)), offset(summon.group(5)), 0, null, entity, chance(summon.group(1)));
+        }
         var block = PLACEMENT.matcher(value);
-        if (block.matches()) return new Impact(Kind.BLOCK, offset(block.group(1)), offset(block.group(2)), offset(block.group(3)), 0, Material.valueOf(block.group(4).toUpperCase(Locale.ROOT)));
+        if (block.matches()) {
+            Material material = material(block.group(5));
+            if (material == null) return null;
+            return new Impact(Kind.BLOCK, offset(block.group(2)), offset(block.group(3)), offset(block.group(4)), 0, material, null, chance(block.group(1)));
+        }
+        var kill = KILL.matcher(value);
+        if (kill.matches()) return new Impact(Kind.DEATH, 0, 0, 0, number(kill.group(2), 1, 50), null, null, chance(kill.group(1)));
         var fireball = FIREBALL.matcher(value);
-        if (fireball.matches()) return new Impact(Kind.FIREBALL, 0, 0, 0, Math.min(8, number(fireball.group(1), 0, 1000)), null);
-        if (value.equals("c-1-kill @e[r=5]")) return new Impact(Kind.DEATH, 0, 0, 0, 5, null);
+        if (fireball.matches()) return new Impact(Kind.FIREBALL, 0, 0, 0, Math.min(8, number(fireball.group(1), 0, 1000)), null, null, 1);
         return null;
+    }
+
+    private static String entity(String legacy) {
+        String normalized = legacy.strip().replaceAll("(?<=[a-z0-9])(?=[A-Z])", "_").toLowerCase(Locale.ROOT);
+        String name = ENTITY_ALIASES.getOrDefault(normalized, normalized);
+        try {return EntityType.valueOf(name.toUpperCase(Locale.ROOT)).name();}
+        catch (IllegalArgumentException exception) {
+            EntityType type = EntityType.fromName(name);
+            return type == null || type == EntityType.PLAYER || type.getEntityClass() == null ? null : type.name();
+        }
+    }
+
+    private static Material material(String name) {
+        String cleaned = name.strip().toLowerCase(Locale.ROOT);
+        if (cleaned.startsWith("minecraft:")) cleaned = cleaned.substring("minecraft:".length());
+        int data = cleaned.indexOf(':');
+        if (data >= 0) cleaned = cleaned.substring(0, data);
+        if (cleaned.equals("air") || cleaned.equals("cave_air")) return null;
+        return Material.getMaterial(cleaned.toUpperCase(Locale.ROOT));
     }
 
     private static int offset(String offset) {return offset == null || offset.equals("~") ? 0 : number(offset.substring(1), -32, 32);}
@@ -370,6 +409,7 @@ public final class LegacyItemEffects implements Listener {
                     }
                 }
                 commands(definitions.held(), itemId(inventory.getItemInMainHand()), player, true);
+                apply(definitions.pulses(), itemId(inventory.getItemInMainHand()), player, player, true);
             }
         }
         for (var states = ongoing.values().iterator(); states.hasNext();) {
@@ -423,8 +463,10 @@ public final class LegacyItemEffects implements Listener {
         if (event.getHand() != EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Player player = event.getPlayer();
         if (!active.test(player)) return;
+        Definitions definitions = source.get();
         String id = itemId(event.getItem());
-        if (commands(source.get().clicked(), id, player, false)) event.setCancelled(true);
+        apply(definitions.taps(), id, player, player, false);
+        if (commands(definitions.clicked(), id, player, false)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -443,7 +485,7 @@ public final class LegacyItemEffects implements Listener {
         if (!inArea.test(player, location)) return;
         Definitions defs = source.get();
         if (event.getHitEntity() instanceof LivingEntity target && canHit.test(player, target)) apply(defs.hit(), id, player, target, false);
-        for (Impact impact : defs.projectiles().getOrDefault(id, List.of())) impact(impact, player, location);
+        for (Impact impact : defs.projectiles().getOrDefault(id, List.of())) if (roll(impact.chance())) impact(impact, player, location);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -527,7 +569,13 @@ public final class LegacyItemEffects implements Listener {
             case "potioncore:fire" -> target.setFireTicks(Math.max(target.getFireTicks(), duration));
             case "potioncore:launch" -> target.setVelocity(target.getVelocity().setY(Math.min(5, 1.2 + amplifier * .2)));
             case "potioncore:rust" -> corrode(target);
-            case "potioncore:disorganization" -> {if (target instanceof Player player) shuffle(player);}
+            case "potioncore:disorganization" -> {
+                if (target instanceof Player player) shuffle(player);
+                else {
+                    var confusion = RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT).get(NamespacedKey.minecraft("nausea"));
+                    if (confusion != null) target.addPotionEffect(new PotionEffect(confusion, duration, 0, false, !passive));
+                }
+            }
             case "potioncore:spin" -> target.setRotation(target.getYaw() + 180, target.getPitch());
             case "potioncore:teleport" -> teleport(source, target, target.getLocation(), true);
             case "potioncore:burst" -> {
@@ -616,6 +664,10 @@ public final class LegacyItemEffects implements Listener {
             }
             case TELEPORT -> teleport(player, player, at, false);
             case DEATH -> {for (LivingEntity target : targets(player, at, impact.power())) damage(player, target, 2048);}
+            case SUMMON -> {
+                EntityType type = EntityType.valueOf(impact.entity());
+                if (type != null) at.getWorld().spawnEntity(at, type);
+            }
         }
     }
 

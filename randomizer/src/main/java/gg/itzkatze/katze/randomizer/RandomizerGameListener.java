@@ -71,7 +71,7 @@ public class RandomizerGameListener implements Listener {
     private final RandomizerMappings mappings;
     private final BiFunction<Material, Integer, ItemStack> itemFactory;
     private final Map<BlockPos, ExplosionDrops> explosionDrops = new HashMap<>();
-    private final Map<Location, List<ItemStack>> brokenContainers = new HashMap<>();
+    private final Map<BlockPos, List<ItemStack>> brokenContainers = new HashMap<>();
     // Blocks destroyed this tick whose drop is spawned without a drop event (value = responsible player or null).
     private final Map<BlockPos, Player> pendingDrops = new HashMap<>();
     // Blocks this tick whose drops were already randomized through a drop event.
@@ -132,10 +132,11 @@ public class RandomizerGameListener implements Listener {
         if (!blockDropsEnabled()) return;
         Location location = event.getBlock().getLocation();
         syncBlockTick(Bukkit.getCurrentTick());
+        List<ItemStack> contents = contentsAt(location, event.getBlockState());
         for (Item item : event.getItems()) {
             handledDropItems.add(item.getUniqueId());
             ItemStack stack = item.getItemStack();
-            ItemStack replacement = randomizeBlockDrop(stack, event.getPlayer(), location);
+            ItemStack replacement = randomizeBlockDrop(stack, contents, event.getPlayer(), location);
             if (replacement != stack) item.setItemStack(replacement);
         }
     }
@@ -147,7 +148,7 @@ public class RandomizerGameListener implements Listener {
         if (containerTick != tick) brokenContainers.clear();
         containerTick = tick;
         BlockState state = event.getBlock().getState();
-        if (state instanceof Container) brokenContainers.put(state.getLocation(), containerContents(state));
+        if (state instanceof Container) brokenContainers.put(BlockPos.of(state.getLocation()), containerContents(state));
 
         Block otherPart = otherPart(event.getBlock(), state.getBlockData());
         if (otherPart != null) addPending(otherPart.getLocation(), event.getPlayer());
@@ -174,7 +175,8 @@ public class RandomizerGameListener implements Listener {
         Location location = event.getBlock().getLocation();
         markBlockHandled(location);
         Player player = pendingDrops.get(BlockPos.of(location));
-        event.getDrops().replaceAll(stack -> randomizeBlockDrop(stack, player, location));
+        List<ItemStack> contents = contentsAt(location, event.getBlock().getState());
+        event.getDrops().replaceAll(stack -> randomizeBlockDrop(stack, contents, player, location));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -286,15 +288,17 @@ public class RandomizerGameListener implements Listener {
         BlockPos blockLocation = BlockPos.of(location);
         if (handledBlocks.contains(blockLocation)) return;
         Player player;
+        List<ItemStack> contents = List.of();
         if (pendingDrops.containsKey(blockLocation)) {
             player = pendingDrops.get(blockLocation);
         } else {
             ExplosionDrops drops = explosionDrops.get(blockLocation);
             if (drops == null) return;
             player = drops.player();
+            contents = drops.contents();
         }
         ItemStack stack = item.getItemStack();
-        ItemStack replacement = randomizeBlockDrop(stack, player, location);
+        ItemStack replacement = randomizeBlockDrop(stack, contents, player, location);
         if (replacement != stack) item.setItemStack(replacement);
     }
 
@@ -392,13 +396,45 @@ public class RandomizerGameListener implements Listener {
         return contents;
     }
 
+    private List<ItemStack> contentsAt(Location location, BlockState state) {
+        int tick = Bukkit.getCurrentTick();
+        BlockPos position = BlockPos.of(location);
+        if (explosionTick == tick) {
+            ExplosionDrops drops = explosionDrops.get(position);
+            if (drops != null) return drops.contents();
+        }
+        if (containerTick == tick) {
+            List<ItemStack> contents = brokenContainers.remove(position);
+            if (contents != null) return contents;
+        }
+        return containerContents(state);
+    }
+
     ItemStack randomizeBlockDrop(ItemStack stack, Player player) {
         return randomizeBlockDrop(stack, player, null);
     }
 
     ItemStack randomizeBlockDrop(ItemStack stack, Player player, Location location) {
+        return randomizeBlockDrop(stack, List.of(), player, location);
+    }
+
+    ItemStack randomizeBlockDrop(ItemStack stack, List<ItemStack> contents, Player player, Location location) {
         if (stack == null || stack.isEmpty()) return stack;
+        if (wasStoredInContainer(stack, contents)) return stack;
         return randomize(stack, resolvePlayer(player, location));
+    }
+
+    private static boolean wasStoredInContainer(ItemStack stack, List<ItemStack> contents) {
+        int storedAmount = contents.stream().filter(content -> content.isSimilar(stack)).mapToInt(ItemStack::getAmount).sum();
+        if (storedAmount < stack.getAmount()) return false;
+        int remaining = stack.getAmount();
+        for (ItemStack content : contents) {
+            if (!content.isSimilar(stack)) continue;
+            int preserved = Math.min(remaining, content.getAmount());
+            content.setAmount(content.getAmount() - preserved);
+            remaining -= preserved;
+        }
+        return true;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -417,7 +453,7 @@ public class RandomizerGameListener implements Listener {
         List<ItemStack> contents = null;
         if (event.getInventoryHolder() instanceof BlockState state) {
             int tick = Bukkit.getCurrentTick();
-            if (containerTick == tick) contents = brokenContainers.get(state.getLocation());
+            if (containerTick == tick) contents = brokenContainers.get(BlockPos.of(state.getLocation()));
             if (explosionTick == tick) {
                 containerDrops = explosionDrops.get(BlockPos.of(state.getLocation()));
                 if (containerDrops != null) {

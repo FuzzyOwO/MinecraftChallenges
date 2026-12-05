@@ -25,7 +25,10 @@ final class MobArmyCommand extends KatzeCommand {
     }
 
     static List<KatzeCommand> commands(MobArmyGame game) {
-        return List.of(new MobArmyCommand(game, false), new MobArmyCommand(game, true), new MobArmyArenaCommand(game, true), new MobArmyArenaCommand(game, false));
+        return List.of(
+                new MobArmyCommand(game, false), new MobArmyCommand(game, true), new MobArmyArenaCommand(game, true),
+                new MobArmyArenaCommand(game, false), new MobArmyInfoCommand(game)
+        );
     }
 
     @Override
@@ -35,7 +38,7 @@ final class MobArmyCommand extends KatzeCommand {
         if (args.length == 2 && !backpack) {
             var selected = game.match.findSide(args[1]);
             if (selected != null && args[0].equalsIgnoreCase("details") && game.match.phase == MobArmyMatch.Phase.RESULTS) {
-                new MobArmyMenus.Configure(game, selected, -1, 0).open(player);
+                new WaveConfigureGUI(game, selected, -1, 0).open(player);
                 return;
             }
             if (selected != null && args[0].equalsIgnoreCase("forfeit") && player.hasPermission(PermissionDefault.OP)) {
@@ -46,7 +49,7 @@ final class MobArmyCommand extends KatzeCommand {
         if (side != null && backpack && game.backpack(side).accessible(player.getPlayer())) {
             game.backpack(side).open(player);
         } else if (side != null && !backpack && game.running() && game.match.phase == MobArmyMatch.Phase.CONFIGURATION) {
-            new MobArmyMenus.Waves(game, side).open(player);
+            new WavesGUI(game, side).open(player);
         } else caller.sendMessage(Component.translatable("katze.mobarmy.error.phase"));
     }
 

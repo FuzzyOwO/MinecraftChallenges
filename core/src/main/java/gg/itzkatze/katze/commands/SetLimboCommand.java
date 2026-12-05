@@ -18,14 +18,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
-public class SetSpawnCommand extends KatzeCommand {
+public class SetLimboCommand extends KatzeCommand {
 
-    public SetSpawnCommand() {
+    public SetLimboCommand() {
         super(
-                "setspawn",
+                "setlimbo",
                 List.of(),
                 CallerType.NONE,
-                "/setspawn [island]",
+                "/setlimbo [island]",
                 PermissionDefault.OP,
                 "Command to switch the lobby to another island"
         );
@@ -39,28 +39,28 @@ public class SetSpawnCommand extends KatzeCommand {
         }
         Lobby lobby = LobbyManager.getActiveLobby();
         if (lobby == null) {
-            fail(caller, Component.translatable("katze.command.setspawn.no_lobby"));
+            fail(caller, Component.translatable("katze.command.setlimbo.no_lobby"));
             return;
         }
 
         LobbyIsland target = args.length == 0 ? LobbyManager.pickOtherIsland(ThreadLocalRandom.current()) : findIsland(args[0]);
         if (target == null) {
             fail(caller, args.length == 0
-                    ? Component.translatable("katze.command.setspawn.no_other_island")
-                    : Component.translatable("katze.command.setspawn.unknown_island",
+                    ? Component.translatable("katze.command.setlimbo.no_other_island")
+                    : Component.translatable("katze.command.setlimbo.unknown_island",
                             TextArg.text("island", args[0]),
                             TextArg.text("islands", String.join(", ", islandIds()))));
             return;
         }
         if (target.getId().equals(lobby.getIsland().getId())) {
-            fail(caller, Component.translatable("katze.command.setspawn.already_active", TextArg.text("island", target.getId())));
+            fail(caller, Component.translatable("katze.command.setlimbo.already_active", TextArg.text("island", target.getId())));
             return;
         }
         if (!LobbyManager.switchIsland(target)) {
-            fail(caller, Component.translatable("katze.command.setspawn.load_failed", TextArg.text("island", target.getId())));
+            fail(caller, Component.translatable("katze.command.setlimbo.load_failed", TextArg.text("island", target.getId())));
             return;
         }
-        caller.sendMessage(Component.translatable("katze.command.setspawn.success", TextArg.text("island", target.getId())).color(KatzeColor.LIME));
+        caller.sendMessage(Component.translatable("katze.command.setlimbo.success", TextArg.text("island", target.getId())).color(KatzeColor.LIME));
     }
 
     @Override

@@ -4,6 +4,7 @@ import org.bukkit.entity.EntityType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -65,5 +66,11 @@ class MobLimitTableTest {
     @Test void mergeSeesKeysAheadOfTrailingCommentsAndSkipsNonEntryDefaults() {
         assertEquals(List.of(), MobLimitTable.missingDefaultLines(
                 List.of("# Boss", "", "not an entry", "SHEEP: 500 # farm"), List.of("anything SHEEP: 500 # farm")));
+    }
+
+    @Test void entriesExposeEveryParsedCap() {
+        assertEquals(Map.of(EntityType.ZOMBIE, 5, EntityType.CREEPER, 0),
+                MobLimitTable.parse(List.of("ZOMBIE: 5", "CREEPER: 0")).entries());
+        assertTrue(MobLimitTable.EMPTY.entries().isEmpty());
     }
 }

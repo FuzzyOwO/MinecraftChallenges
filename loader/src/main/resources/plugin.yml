@@ -46,7 +46,7 @@ commands:
         aliases: [ information ]
     lobbypos:
     map:
-    setspawn:
+    setlimbo:
     casefireworks:
     spectate:
     level:

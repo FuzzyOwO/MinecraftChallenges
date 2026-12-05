@@ -31,6 +31,7 @@ import java.util.function.Predicate;
 public final class BlockMutationTracker {
 
     public static final Material TRANSPARENT_CARRIER = Material.WAXED_OXIDIZED_COPPER_GRATE;
+    private static final Set<Material> BREAKABLE_FIRE = Set.of(Material.FIRE, Material.SOUL_FIRE);
     private static final NamespacedKey CUSTOM_BLOCK = new NamespacedKey("katzegames", "luckyjump_custom_block");
     private static final NamespacedKey TRANSPARENT_BLOCK = new NamespacedKey("katzegames", "luckyjump_transparent_block");
 
@@ -205,7 +206,7 @@ public final class BlockMutationTracker {
 
     public boolean mayMutate(Block block, MutationCause cause) {
         if (!withinBounds.test(block) || specialProtected.test(block)) return false;
-        if (cause == MutationCause.PLAYER_BREAK) return isMutable(block);
+        if (cause == MutationCause.PLAYER_BREAK) return isMutable(block) || BREAKABLE_FIRE.contains(block.getType());
         if (cause != MutationCause.PLACE && isCustom(block)) return false;
         return isMutable(block) || block.isEmpty();
     }

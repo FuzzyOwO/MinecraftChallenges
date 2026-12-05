@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MobArmyPolicyTest {
     @Test void randomizerStaysActiveAfterCollectionWhileItemRainStops() {
         var challenge = new MobArmy();
-        assertNull(challenge.getScoreboardContent());
+        assertNotNull(challenge.getScoreboardContent());
         assertTrue(challenge.allowsCombination(ChallengeType.RANDOMIZER));
         assertTrue(challenge.allowsCombination(ChallengeType.ITEM_RAIN));
         assertFalse(challenge.allowsCombination(ChallengeType.BINGO));
