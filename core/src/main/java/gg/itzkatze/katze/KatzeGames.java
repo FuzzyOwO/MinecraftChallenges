@@ -16,6 +16,9 @@ import gg.itzkatze.katze.configuration.SettingsFile;
 import gg.itzkatze.katze.game.GameLifecycleManager;
 import gg.itzkatze.katze.game.entry.GameEntryService;
 import gg.itzkatze.katze.game.entry.LimboListener;
+import gg.itzkatze.katze.lobby.blackjack.BlackjackGUI;
+import gg.itzkatze.katze.lobby.coinflip.CoinflipGUI;
+import gg.itzkatze.katze.lobby.coinflip.CoinflipManager;
 import gg.itzkatze.katze.player.KatzePlayer;
 import org.bukkit.Location;
 import gg.itzkatze.katze.game.GameTimer;
@@ -169,6 +172,11 @@ public final class KatzeGames extends JavaPlugin {
         getServer().getScheduler().runTaskTimer(this, entries::tick, 1L, 1L);
         getServer().getPluginManager().registerEvents(new GameWorldListener(), this);
         getServer().getPluginManager().registerEvents(new LimboBiomes(), this);
+        getServer().getPluginManager().registerEvents(new BlackjackGUI(this), this);
+        CoinflipManager coinflipManager = new CoinflipManager(this);
+
+        getServer().getPluginManager().registerEvents(coinflipManager, this);
+        getServer().getPluginManager().registerEvents(new CoinflipGUI(this), this);
         achievementSampler.start();
 
         logger.info("Successfully initialized KatzeGames.");

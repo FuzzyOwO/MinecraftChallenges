@@ -43,7 +43,7 @@ import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffectTypeCategory;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.IOException;
@@ -556,7 +556,7 @@ final class LuckyJumpGame {
         player.setFireTicks(0);
         player.setFallDistance(0);
         player.setVelocity(new org.bukkit.util.Vector());
-        player.getActivePotionEffects().stream().filter(effect -> effect.getType().getCategory() == PotionEffectTypeCategory.HARMFUL)
+        player.getActivePotionEffects().stream().filter(effect -> effect.getType().getEffectCategory() == PotionEffectType.Category.HARMFUL)
                 .forEach(effect -> player.removePotionEffect(effect.getType()));
         player.setHealth(Math.min(20, player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
         player.setFoodLevel(20);

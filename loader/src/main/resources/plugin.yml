@@ -50,3 +50,15 @@ commands:
     casefireworks:
     spectate:
     level:
+    blackjack:
+        description: Play Blackjack for Points
+        usage: /blackjack <wager>
+        aliases: [ bj ]
+    coinflip:
+        description: Play Coinflip for Points
+        usage: /coinflip <wager>
+        aliases: [ cf ]
+    coinfliplist:
+        description: See current online Wagers
+        usage: /coinfliplist
+        aliases: [ cflist ]

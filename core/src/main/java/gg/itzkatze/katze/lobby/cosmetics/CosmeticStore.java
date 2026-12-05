@@ -234,6 +234,18 @@ public final class CosmeticStore {
         return true;
     }
 
+    public boolean spendPoints(@NotNull Player player, int amount) {
+        if (amount <= 0) return false;
+
+        CosmeticProfile profile = profile(player);
+        int before = profile.getPoints();
+
+        if (!profile.spend(amount)) return false;
+
+        changed(player, profile, before);
+        return true;
+    }
+
     public void unequip(@NotNull Player player, @NotNull CosmeticCategory category) {
         CosmeticProfile profile = cosmetics(player.getUniqueId());
         if (profile == null || (profile.equipped(category, catalog).isEmpty() && !profile.isRandom(category))) return;

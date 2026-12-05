@@ -37,6 +37,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
@@ -152,7 +153,7 @@ public final class LuckyJump implements Challenge, Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void openPortableBlock(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        if (event.isCancelled() && event.getAction() != Action.RIGHT_CLICK_AIR) return;
+        if (event.useInteractedBlock() == Event.Result.DENY && event.getAction() != Action.RIGHT_CLICK_AIR) return;
         var player = event.getPlayer();
         var hand = event.getHand();
         if (hand == null) return;
